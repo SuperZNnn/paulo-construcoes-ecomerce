@@ -1,6 +1,8 @@
 import type { Metadata } from 'next';
 import { Inter, Sansation } from 'next/font/google';
 import './globals.css';
+import NextTopLoader from 'nextjs-toploader';
+import { ToastsCtxProvider } from '@/hooks/useToasts/useToasts';
 
 const sansationFont = Sansation({
     variable: '--font-sansation',
@@ -24,7 +26,21 @@ export default function RootLayout({ children }: LayoutProps<'/'>) {
             lang='pt-BR'
             className={`${sansationFont.variable} ${interFont.variable}`}
         >
-            <body>{children}</body>
+            <body>
+                <NextTopLoader
+                    color='#191919'
+                    initialPosition={0.08}
+                    crawlSpeed={200}
+                    height={2}
+                    crawl={true}
+                    showSpinner={false}
+                    easing='ease'
+                    speed={200}
+                />
+                <ToastsCtxProvider>
+                    {children}
+                </ToastsCtxProvider>
+            </body>
         </html>
     );
 }

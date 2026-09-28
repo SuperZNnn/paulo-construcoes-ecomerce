@@ -1,0 +1,184 @@
+.container {
+    position: fixed;
+    top: 0;
+    z-index: 99;
+    left: 50%;
+    transform: translate(-50%);
+    padding: 1vh;
+    gap: 1vh;
+}
+
+.toast {
+    width: 45vh;
+    height: 7.5vh;
+    border-radius: 1vh;
+    padding: 0.75vh;
+    justify-content: space-between;
+
+    animation: toastIn ease-in-out 0.5s forwards;
+
+    &.out {
+        animation: toastOut ease-in-out 0.5s forwards;
+    }
+
+    &.loading {
+        background-color: #001b09;
+
+        .close {
+            border-color: #fff;
+            color: #fff;
+
+            &:hover {
+                background-color: #fff;
+                color: #001b09;
+            }
+        }
+
+        p {
+            color: #fff;
+        }
+    }
+    &.success {
+        background-color: #12a628;
+
+        .close {
+            border-color: #fff;
+            color: #fff;
+
+            &:hover {
+                background-color: #fff;
+                color: #0d0d0d;
+            }
+        }
+
+        p {
+            color: #fff;
+        }
+    }
+    &.warn {
+        background-color: #d9a404;
+
+        .close {
+            border-color: #fff;
+            color: #fff;
+
+            &:hover {
+                background-color: #fff;
+                color: #0d0d0d;
+            }
+        }
+
+        p {
+            color: #fff;
+        }
+    }
+    &.error {
+        background-color: #800000;
+
+        .close {
+            border-color: #fff;
+            color: #fff;
+
+            &:hover {
+                background-color: #fff;
+                color: #0d0d0d;
+            }
+        }
+
+        p {
+            color: #fff;
+        }
+    }
+
+    .close {
+        position: absolute;
+        width: 3vh;
+        height: 3vh;
+        font-family: var(--font-inter);
+        background: transparent;
+        border: 0.4vh solid;
+        border-radius: 0.5vh;
+        cursor: pointer;
+        transition: 0.2s;
+    }
+
+    .infinite_loader {
+        width: 100%;
+        height: 0.5vh;
+        overflow: hidden;
+        background-color: #08401b;
+        justify-content: space-evenly;
+
+        .scroller {
+            width: 200%;
+            animation: infiniteLoadBlock linear 2s infinite;
+
+            div {
+                width: 5vh;
+                height: 5vh;
+                background-color: #177337;
+            }
+        }
+    }
+
+    .loader {
+        width: 100%;
+        height: 0.5vh;
+        overflow: hidden;
+        background-color: rgba(218, 218, 218, 0.3);
+
+        .bar {
+            animation: loadBar var(--time) ease-in-out forwards;
+            height: 0.5vh;
+            background-color: #fff;
+        }
+    }
+
+    p {
+        width: 100%;
+        text-align: center;
+        font-family: var(--font-inter);
+        font-size: 1rem;
+    }
+}
+
+@keyframes infiniteLoadBlock {
+    0% {
+        transform: translate(-100%, 0);
+    }
+    100% {
+        transform: translate(100%, 0);
+    }
+}
+@keyframes loadBar {
+    0% {
+        width: 0%;
+    }
+    100% {
+        width: 100%;
+    }
+}
+@keyframes toastIn {
+    0% {
+        position: relative;
+        z-index: -1;
+        transform: translate(0, -9vh);
+    }
+    100% {
+        position: relative;
+        z-index: 0;
+        transform: translate(0, 0vh);
+    }
+}
+@keyframes toastOut {
+    100% {
+        position: relative;
+        z-index: -1;
+        transform: translate(0, -9vh);
+    }
+    0% {
+        position: relative;
+        z-index: 0;
+        transform: translate(0, 0vh);
+    }
+}

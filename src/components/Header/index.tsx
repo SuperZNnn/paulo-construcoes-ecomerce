@@ -1,6 +1,7 @@
 import Image from 'next/image';
 import Menu from '../Menu';
 import styles from './Header.module.css';
+import Link from 'next/link';
 
 export default function MainHeader() {
     return (
@@ -28,27 +29,45 @@ export default function MainHeader() {
                 <div className={styles.step} />
 
                 <section className={`${styles.client_controls} flex_container`}>
-                    <button className='flex_container'>
-                        <img
-                            src={'/images/icons/login.png'}
-                            alt='Entrar'
-                            width={24}
-                            height={24}
-                        />
-                        Entrar
-                    </button>
+                    <Link href={'/sso/login'}>
+                        <button className='flex_container'>
+                            <img
+                                src={'/images/icons/login.png'}
+                                alt='Entrar'
+                                width={24}
+                                height={24}
+                            />
+                            Entrar
+                        </button>
+                    </Link>
 
                     {' | '}
 
-                    <button className='flex_container'>
-                        <img
-                            src={'/images/icons/register.png'}
-                            alt='Cadastre-se'
-                            width={24}
-                            height={24}
-                        />
-                        Cadastre-se
-                    </button>
+                    <Link href={'/sso/register'}>
+                        <button className='flex_container'>
+                            <img
+                                src={'/images/icons/register.png'}
+                                alt='Cadastre-se'
+                                width={24}
+                                height={24}
+                            />
+                            Cadastre-se
+                        </button>
+                    </Link>
+
+                    {' | '}
+
+                    <Link href={'/carrinho'}>
+                        <button className='flex_container'>
+                            <img
+                                src={'/images/icons/add-to-cart.png'}
+                                alt='Cadastre-se'
+                                width={24}
+                                height={24}
+                            />
+                            Carrinho
+                        </button>
+                    </Link>
                 </section>
             </nav>
         </header>

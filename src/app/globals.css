@@ -15,12 +15,16 @@ a {
 
 :root {
     --red: #f23545;
+
     --pink: #d93d59;
+    --pink-fs3: rgba(217, 61, 89, 0.3);
+
     --blue: #3b3f8c;
     --aqua: #9395bf;
 
     --white: #f2f2f2;
     --white-hs: #c2c2c2;
+    --white-hs5: rgba(194, 194, 194, 0.5);
 
     --black: #0d0d0d;
     --black-fs3: rgba(13, 13, 13, 0.3);
@@ -109,4 +113,16 @@ a {
     0% {
         transform: translateY(0);
     }
+}
+
+/*Buttons*/
+.simple_button {
+    padding: 1vh;
+    background-color: var(--blue);
+    color: var(--white);
+    border-radius: 0.5vh;
+    border: none;
+    height: 5vh;
+    cursor: pointer;
+    font-family: var(--font-inter);
 }

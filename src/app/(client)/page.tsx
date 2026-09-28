@@ -10,7 +10,7 @@ export default function MainPage() {
             <div className={styles.product_roll}>
                 <ProductsContainer categorie='bestseller' />
                 <ProductsContainer categorie='ferramentas' />
-                <ProductsContainer categorie='ferramentas' />
+                <ProductsContainer categorie='encanamento' />
             </div>
         </section>
     );

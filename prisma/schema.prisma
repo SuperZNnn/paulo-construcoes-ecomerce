@@ -22,4 +22,5 @@ model Products {
 }
 enum productType {
   ferramentas
+  encanamento
 }

@@ -1,17 +1,18 @@
 import { prisma } from '@/lib/prisma';
 import styles from './ProductsContainer.module.css';
 import Image from 'next/image';
-import { Products } from '@/generated/prisma/client';
+import { Prisma, Products } from '@/generated/prisma/client';
 import { Prices } from '@/types/product';
 import { formatCurrencyWithLeadingZero } from '@/utils/conveters';
 import { Suspense } from 'react';
 import Link from 'next/link';
 
-type Categorie = 'bestseller' | 'ferramentas';
+type Categorie = 'bestseller' | 'ferramentas' | 'encanamento';
 
-const CategorieMap = {
-    bestseller: { title: 'OS MAIS VENDIDOS', to: '/bestseller' },
-    ferramentas: { title: 'Ferramentas', to: '/ferramentas' },
+export const CategorieMap = {
+    bestseller: { title: 'OS MAIS VENDIDOS', to: '/bestsellers' },
+    ferramentas: { title: 'Ferramentas', to: '/categoria/ferramentas' },
+    encanamento: { title: 'Encanamento', to: '/categoria/encanamento' },
 };
 
 export default async function ProductsContainer({
@@ -20,8 +21,8 @@ export default async function ProductsContainer({
     categorie: Categorie;
 }) {
     return (
-        <Suspense fallback={<LoadingComponent categorie={categorie}/>}>
-            <FullComponent categorie={categorie}/>
+        <Suspense fallback={<LoadingComponent categorie={categorie} />}>
+            <FullComponent categorie={categorie} />
         </Suspense>
     );
 }
@@ -36,20 +37,25 @@ const LoadingComponent = ({ categorie }: { categorie: Categorie }) => {
                 <a href={CategorieMap[categorie].to}>Ver mais</a>
             </header>
 
-            <section style={{ marginTop: '1vh' }} className={styles.gridContainer}>
+            <section
+                style={{ marginTop: '1vh' }}
+                className={styles.gridContainer}
+            >
                 {Array.from({ length: 6 }, (_, index) => (
-                    <Product key={index} suspense/>
+                    <Product key={index} suspense />
                 ))}
             </section>
         </article>
-    )
-}
+    );
+};
 
 const FullComponent = async ({ categorie }: { categorie: Categorie }) => {
-    await new Promise((resolve) => { setTimeout(() => { resolve(true) },5000) })
+    const where: Prisma.ProductsWhereInput =
+        categorie !== 'bestseller' ? { type: categorie } : {};
 
     const products = await prisma.products.findMany({
-        
+        take: 6,
+        where,
     });
 
     return (
@@ -61,41 +67,63 @@ const FullComponent = async ({ categorie }: { categorie: Categorie }) => {
                 <a href={CategorieMap[categorie].to}>Ver mais</a>
             </header>
 
-            <section style={{ marginTop: '1vh' }} className={styles.gridContainer}>
+            <section
+                style={{ marginTop: '1vh' }}
+                className={styles.gridContainer}
+            >
                 {products.map((item) => (
-                    <Product data={item} key={item.id}/>
+                    <Product data={item} key={item.id} />
                 ))}
             </section>
         </article>
-    )
-}
+    );
+};
 
-const Product = ({ data, suspense }: { data?: Products; suspense?: boolean }) => {
+export const Product = ({
+    data,
+    suspense,
+}: {
+    data?: Products;
+    suspense?: boolean;
+}) => {
     return (
         <>
-            {!suspense && data && <Link href={`/produto/${data.slug}`}>
-                <article className={`${styles.product} flex_container between column clear`}>
-                    <Image
-                        src={data!.image}
-                        width={128}
-                        height={128}
-                        alt={`Produto ${data.productName}`}
-                    />
+            {!suspense && data && (
+                <Link href={`/produto/${data.slug}`}>
+                    <article
+                        className={`${styles.product} flex_container between column clear`}
+                    >
+                        <Image
+                            src={data!.image}
+                            width={128}
+                            height={128}
+                            alt={`Produto ${data.productName}`}
+                        />
 
-                    <h3>{data.productName}</h3>
+                        <h3>{data.productName}</h3>
 
-                    <p>{formatCurrencyWithLeadingZero((data.prices as Prices).price)}</p>
+                        <p>
+                            {formatCurrencyWithLeadingZero(
+                                (data.prices as Prices).price,
+                            )}
+                        </p>
 
-                    <p style={{ opacity: '.8', fontSize: '.8rem' }}>cod: {data.code}</p>
-                    
+                        <p style={{ opacity: '.8', fontSize: '.8rem' }}>
+                            cod: {data.code}
+                        </p>
+                    </article>
+                </Link>
+            )}
+
+            {suspense && (
+                <article
+                    className={`${styles.product} flex_container between column clear`}
+                >
+                    <div className={`${styles.suspense} flex_container`}>
+                        <div className={styles.loader} />
+                    </div>
                 </article>
-            </Link>}
-
-            {suspense && <article className={`${styles.product} flex_container between column clear`}>
-                <div className={`${styles.suspense} flex_container`}>
-                    <div className={styles.loader}/>
-                </div>
-            </article>}
+            )}
         </>
     );
 };

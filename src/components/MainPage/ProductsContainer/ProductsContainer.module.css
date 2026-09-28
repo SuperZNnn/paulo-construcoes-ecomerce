@@ -20,10 +20,6 @@
     a:hover {
         text-decoration: underline;
     }
-
-    section{
-
-    }
 }
 
 .gridContainer {
@@ -39,9 +35,9 @@
     border: 0.2vh solid var(--black);
     padding: 1.5vh;
     cursor: pointer;
-    transition: .2s;
+    transition: 0.2s;
 
-    &:hover{
+    &:hover {
         transform: scale(1.02);
     }
 
@@ -56,14 +52,16 @@
         margin-top: 1vh;
         text-align: center;
         font-family: var(--font-sansation);
+        color: var(--black);
     }
 
-    p{
+    p {
         font-family: var(--font-inter);
         text-align: center;
+        color: var(--black);
     }
 
-    .suspense{
+    .suspense {
         width: 100%;
         height: auto;
         aspect-ratio: 1/1;
@@ -73,19 +71,39 @@
 }
 
 .loader {
-  width: 45px;
-  aspect-ratio: .75;
-  --c: no-repeat linear-gradient(var(--black-fs3) 0 0);
-  background: 
-    var(--c) 0%   100%,
-    var(--c) 50%  100%,
-    var(--c) 100% 100%;
-  background-size: 20% 65%;
-  animation: l5 1s infinite linear;
+    width: 45px;
+    aspect-ratio: 0.75;
+    --c: no-repeat linear-gradient(var(--black-fs3) 0 0);
+    background:
+        var(--c) 0% 100%,
+        var(--c) 50% 100%,
+        var(--c) 100% 100%;
+    background-size: 20% 65%;
+    animation: l5 1s infinite linear;
 }
 @keyframes l5 {
-  20% {background-position: 0% 50% ,50% 100%,100% 100%}
-  40% {background-position: 0% 0%  ,50% 50% ,100% 100%}
-  60% {background-position: 0% 100%,50% 0%  ,100% 50% }
-  80% {background-position: 0% 100%,50% 100%,100% 0%  }
+    20% {
+        background-position:
+            0% 50%,
+            50% 100%,
+            100% 100%;
+    }
+    40% {
+        background-position:
+            0% 0%,
+            50% 50%,
+            100% 100%;
+    }
+    60% {
+        background-position:
+            0% 100%,
+            50% 0%,
+            100% 50%;
+    }
+    80% {
+        background-position:
+            0% 100%,
+            50% 100%,
+            100% 0%;
+    }
 }
