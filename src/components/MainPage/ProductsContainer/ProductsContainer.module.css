@@ -1,0 +1,91 @@
+.container {
+    margin: 0 13vh;
+    border-radius: 1vh;
+    padding: 2vh;
+
+    &.bestseller {
+        background-color: var(--aqua);
+    }
+
+    h4,
+    a {
+        font-family: var(--font-sansation);
+        color: var(--black);
+    }
+
+    h4 {
+        font-size: 1.4rem;
+    }
+
+    a:hover {
+        text-decoration: underline;
+    }
+
+    section{
+
+    }
+}
+
+.gridContainer {
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+    gap: 2vh; /* Espaçamento entre os cards */
+}
+
+.product {
+    width: 100%;
+    min-height: 28vh;
+    background-color: var(--white);
+    border: 0.2vh solid var(--black);
+    padding: 1.5vh;
+    cursor: pointer;
+    transition: .2s;
+
+    &:hover{
+        transform: scale(1.02);
+    }
+
+    img {
+        width: 100%;
+        height: auto;
+        aspect-ratio: 1/1;
+        object-fit: cover;
+    }
+
+    h3 {
+        margin-top: 1vh;
+        text-align: center;
+        font-family: var(--font-sansation);
+    }
+
+    p{
+        font-family: var(--font-inter);
+        text-align: center;
+    }
+
+    .suspense{
+        width: 100%;
+        height: auto;
+        aspect-ratio: 1/1;
+
+        background-color: var(--white-hs);
+    }
+}
+
+.loader {
+  width: 45px;
+  aspect-ratio: .75;
+  --c: no-repeat linear-gradient(var(--black-fs3) 0 0);
+  background: 
+    var(--c) 0%   100%,
+    var(--c) 50%  100%,
+    var(--c) 100% 100%;
+  background-size: 20% 65%;
+  animation: l5 1s infinite linear;
+}
+@keyframes l5 {
+  20% {background-position: 0% 50% ,50% 100%,100% 100%}
+  40% {background-position: 0% 0%  ,50% 50% ,100% 100%}
+  60% {background-position: 0% 100%,50% 0%  ,100% 50% }
+  80% {background-position: 0% 100%,50% 100%,100% 0%  }
+}

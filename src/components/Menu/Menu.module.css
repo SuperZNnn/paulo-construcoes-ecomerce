@@ -1,0 +1,22 @@
+button.menu {
+    width: 7.5vh;
+    height: 5vh;
+    padding: 0.75vh;
+    background: transparent;
+    border: none;
+    cursor: pointer;
+
+    &:hover {
+        div {
+            background-color: var(--white-hs) !important;
+        }
+    }
+
+    div {
+        transition: 0.2s;
+        height: 0.75vh;
+        border-radius: 0.5vh;
+        width: 100%;
+        background-color: var(--white);
+    }
+}

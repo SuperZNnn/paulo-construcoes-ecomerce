@@ -1,0 +1,8 @@
+.sidebar {
+    width: 30vh;
+    height: 87.5vh;
+    position: fixed;
+    top: 12.5vh;
+
+    background-color: var(--black-fs3);
+}

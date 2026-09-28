@@ -1,0 +1,25 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model Products {
+  id          String @id @default(cuid())
+  productName String
+  slug        String @unique
+  estoque     Int
+  prices      Json
+  image       String
+  code        String
+  details     Json
+  type        productType
+
+  sells       Int
+}
+enum productType {
+  ferramentas
+}

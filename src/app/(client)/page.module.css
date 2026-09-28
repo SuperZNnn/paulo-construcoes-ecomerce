@@ -1,0 +1,13 @@
+.data_section {
+    position: relative;
+    left: 30vh;
+    width: calc((100%) - 30vh);
+    min-height: 87.5vh;
+    top: 12.5vh;
+    background-color: var(--white);
+    padding: 1.5vh;
+}
+
+.product_roll {
+    margin-top: 10vh;
+}
