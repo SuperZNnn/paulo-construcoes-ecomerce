@@ -68,6 +68,34 @@ a {
     }
 }
 
+.input_group{
+    &:not(.clear) {
+        display: flex;
+        flex-direction: column;
+    }
+
+    &._100{
+        width: 100%;
+    }
+
+    label {
+        font-family: var(--font-inter);
+
+        span{
+            color: #800000;
+            font-size: .8rem;
+        }
+    }
+
+    input, select{
+        background: transparent;
+        border: none;
+        border-bottom: .3vh solid var(--black);
+        outline: none;
+        padding: .5vh 1vh;
+    }
+}
+
 /*Animations*/
 .anim_fadeIn {
     animation: fadeIn 0.5s ease-in-out forwards;
@@ -125,4 +153,9 @@ a {
     height: 5vh;
     cursor: pointer;
     font-family: var(--font-inter);
+
+    &:disabled{
+        opacity: .7;
+        cursor: wait;
+    }
 }

@@ -2,8 +2,17 @@ import Image from 'next/image';
 import Menu from '../Menu';
 import styles from './Header.module.css';
 import Link from 'next/link';
+import { cookies } from 'next/headers';
+import { redirect } from 'next/navigation';
+import { verifyToken } from '@/lib/tokens';
+import { prisma } from '@/lib/prisma';
+import { DestroySessionComp } from '../Client/session';
+import { Suspense } from 'react';
+import NavClientSide from './clientside';
 
 export default function MainHeader() {
+    
+
     return (
         <header className={`${styles.header}`}>
             <section className={`${styles.main_info} flex_container between`}>
@@ -29,47 +38,36 @@ export default function MainHeader() {
                 <div className={styles.step} />
 
                 <section className={`${styles.client_controls} flex_container`}>
-                    <Link href={'/sso/login'}>
-                        <button className='flex_container'>
-                            <img
-                                src={'/images/icons/login.png'}
-                                alt='Entrar'
-                                width={24}
-                                height={24}
-                            />
-                            Entrar
-                        </button>
-                    </Link>
-
-                    {' | '}
-
-                    <Link href={'/sso/register'}>
-                        <button className='flex_container'>
-                            <img
-                                src={'/images/icons/register.png'}
-                                alt='Cadastre-se'
-                                width={24}
-                                height={24}
-                            />
-                            Cadastre-se
-                        </button>
-                    </Link>
-
-                    {' | '}
-
-                    <Link href={'/carrinho'}>
-                        <button className='flex_container'>
-                            <img
-                                src={'/images/icons/add-to-cart.png'}
-                                alt='Cadastre-se'
-                                width={24}
-                                height={24}
-                            />
-                            Carrinho
-                        </button>
-                    </Link>
+                    <Suspense>
+                        <LoadNav/>
+                    </Suspense>
                 </section>
             </nav>
         </header>
     );
+}
+
+const LoadNav = async () => {
+    const sessionToken = (await cookies()).get('session');
+
+    let user
+
+    if (sessionToken) {
+        const result = await verifyToken({ token: sessionToken.value });
+        
+        const tokenData = result.data as { email: string };
+
+        user = await prisma.user.findUnique({
+            where: {
+                email: tokenData.email,
+            },
+        });
+        if (!user) {
+            return <DestroySessionComp />;
+        }
+    }
+
+    return (
+        <NavClientSide user={!!user}/>
+    )
 }

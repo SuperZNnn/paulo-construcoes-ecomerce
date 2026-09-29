@@ -1,0 +1,106 @@
+.main {
+    background-color: var(--white);
+
+    .logo_area, .form {
+        width: 40vh;
+        height: 60vh;
+    }
+
+    .logo_area{
+        background-color: var(--blue);
+
+        @media(max-width: 600px) {
+            display: none;
+        }
+        
+        h1{
+            font-family: var(--font-sansation);
+            color: var(--white);
+            transform: translateY(-10vh);
+            font-size: 1.8rem;
+        }
+    }
+
+    .form {
+        @media(max-width: 600px){
+            border: .3vh solid var(--blue)
+        }
+
+        background-color: var(--aqua);
+        padding: 1vh;
+        gap: 2vh;
+
+        h2{
+            font-family: var(--font-sansation);
+            text-align: center;
+        }
+
+        button{
+            width: 100%;
+        }
+    }
+}
+
+.forgot_password {
+    width: 100%;
+    text-align: right;
+    font-family: var(--font-inter);
+    color: var(--black);
+
+    &:hover {
+        text-decoration: underline;
+    }
+}
+
+.modal {
+    border-radius: 0.5vh;
+    overflow: hidden;
+    width: 45vh;
+
+    header {
+        background-color: var(--blue);
+        gap: 1vh;
+        padding: 1vh;
+
+        h2 {
+            font-family: var(--font-sansation);
+            font-size: 1rem;
+            color: var(--white);
+            text-align: right;
+        }
+    }
+    form {
+        padding: 1vh;
+        background-color: var(--white);
+    }
+}
+
+.third_party_login {
+    margin-top: 1vh;
+    padding-top: 1vh;
+    border-top: 0.3vh solid var(--black-fs3);
+    width: 100%;
+
+    p {
+        font-family: var(--font-inter);
+    }
+
+    button {
+        width: 50% !important;
+        background-color: var(--black);
+        padding: 0.5vh 0;
+        border: 0.3vh solid var(--white-fs5);
+        outline: none;
+        border-radius: 0.5vh;
+        cursor: pointer;
+
+        &:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        p {
+            color: var(--white);
+        }
+    }
+}

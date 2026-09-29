@@ -24,3 +24,47 @@ enum productType {
   ferramentas
   encanamento
 }
+
+model User {
+  id                String          @id @default(cuid())
+  name              String
+  email             String          @unique
+  password          String
+  cpf               String          @unique
+  bday              DateTime
+  gender            gender
+  enabledTwoFA      Boolean         @default(false)
+  tempTwoFA         String?
+  TwoFAToken        String?
+  recoveryCodes     Json?
+
+  createdAt         DateTime
+}
+enum gender {
+  male
+  female
+  none
+}
+model WaitingUser {
+  id        String   @id @default(cuid())
+  waitToken String   @default(cuid())
+
+  name      String
+  email     String   @unique
+  password  String
+  photo     String?
+
+  createdAt DateTime @default(now())
+}
+
+model TokenManager {
+  id        String @id @default(cuid())
+  type      TokenType
+  data      Json?
+  email     String?
+
+  createdAt DateTime @default(now())
+}
+enum TokenType {
+  resetpassword
+}
