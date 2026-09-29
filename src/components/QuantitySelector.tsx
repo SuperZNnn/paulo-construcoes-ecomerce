@@ -15,7 +15,7 @@ export default function QuantitySelector({ stock }: QuantitySelectorProps) {
     useEffect(() => {
         const handler = setTimeout(() => {
             validateAndAdjust(quantity);
-        }, 500);
+        }, 50);
 
         return () => clearTimeout(handler);
     }, [quantity, stock]);
@@ -43,6 +43,7 @@ export default function QuantitySelector({ stock }: QuantitySelectorProps) {
 
     return (
         <input
+            id='quantity'
             type='number'
             value={quantity}
             onChange={handleChange}

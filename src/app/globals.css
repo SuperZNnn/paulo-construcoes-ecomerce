@@ -68,31 +68,32 @@ a {
     }
 }
 
-.input_group{
+.input_group {
     &:not(.clear) {
         display: flex;
         flex-direction: column;
     }
 
-    &._100{
+    &._100 {
         width: 100%;
     }
 
     label {
         font-family: var(--font-inter);
 
-        span{
+        span {
             color: #800000;
-            font-size: .8rem;
+            font-size: 0.8rem;
         }
     }
 
-    input, select{
+    input,
+    select {
         background: transparent;
         border: none;
-        border-bottom: .3vh solid var(--black);
+        border-bottom: 0.3vh solid var(--black);
         outline: none;
-        padding: .5vh 1vh;
+        padding: 0.5vh 1vh;
     }
 }
 
@@ -154,8 +155,8 @@ a {
     cursor: pointer;
     font-family: var(--font-inter);
 
-    &:disabled{
-        opacity: .7;
+    &:disabled {
+        opacity: 0.7;
         cursor: wait;
     }
 }

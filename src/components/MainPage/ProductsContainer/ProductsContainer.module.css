@@ -60,14 +60,14 @@
         text-align: center;
         color: var(--black);
     }
+}
 
-    .suspense {
-        width: 100%;
-        height: auto;
-        aspect-ratio: 1/1;
+.suspense {
+    width: 100%;
+    height: auto;
+    aspect-ratio: 1/1;
 
-        background-color: var(--white-hs);
-    }
+    background-color: var(--white-hs);
 }
 
 .loader {

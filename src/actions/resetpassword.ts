@@ -1,13 +1,13 @@
-'use server'
+'use server';
 
-import { prisma } from "@/lib/prisma";
-import { DeleteExpired } from "./auth";
-import bcrypt from 'bcrypt'
-import { sendEmail } from "@/lib/mailer";
-import { gerarStringUrlFriendly } from "@/utils/conveters";
-import { ResetPasswordEmail } from "@/utils/emailgenerator";
-import { cookies } from "next/headers";
-import { setSessionToken, verifyToken } from "@/lib/tokens";
+import { prisma } from '@/lib/prisma';
+import { DeleteExpired } from './auth';
+import bcrypt from 'bcrypt';
+import { sendEmail } from '@/lib/mailer';
+import { gerarStringUrlFriendly } from '@/utils/conveters';
+import { ResetPasswordEmail } from '@/utils/emailgenerator';
+import { cookies } from 'next/headers';
+import { setSessionToken, verifyToken } from '@/lib/tokens';
 
 export async function SendResetPassword({
     email,

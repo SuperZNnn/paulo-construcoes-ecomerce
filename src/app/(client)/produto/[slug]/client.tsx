@@ -4,12 +4,43 @@ import QuantitySelector from '@/components/QuantitySelector';
 import styles from './productpage.module.css';
 import { Products } from '@/generated/prisma/client';
 import { useToasts } from '@/hooks/useToasts/useToasts';
+import { addProductToCart, verifyQuant } from '@/actions/commerce';
 
 export default function CheckoutActions({ product }: { product: Products }) {
-    const { addToast } = useToasts()
-    
+    const { addToast } = useToasts();
+
     const addToCart = async () => {
-        addToast({ text: 'Produto adicionado ao carrinho', type: 'success' })
+        const quantity = await verifyQuant(product.id);
+        if (!quantity.success) {
+            addToast({ text: 'Erro ao adicionar item!', type: 'err' });
+            return;
+        }
+
+        if (
+            quantity.data!.quantity <
+            Number(document.querySelector<HTMLInputElement>('#quantity')!.value)
+        ) {
+            addToast({ text: 'Quantidade indisponível!', type: 'err' });
+            return;
+        }
+
+        const response = await addProductToCart({
+            quant: Number(
+                document.querySelector<HTMLInputElement>('#quantity')!.value,
+            ),
+            product: product.id,
+        });
+        if (!response.success) {
+            if (response.status === 409) {
+                addToast({ text: 'Estoque insuficiente!', type: 'err' });
+                return;
+            }
+
+            addToast({ text: 'Erro ao adicionar ao carrinho!', type: 'err' });
+            return;
+        } else if (response.success) {
+            addToast({ text: 'Item adicionado ao carrinho!', type: 'success' });
+        }
     };
 
     return (
@@ -32,7 +63,7 @@ export default function CheckoutActions({ product }: { product: Products }) {
             </button>
 
             <button
-                className='simple_button'
+                className='simple_button flex_container'
                 style={{
                     position: 'relative',
                     top: '1vh',
@@ -48,7 +79,6 @@ export default function CheckoutActions({ product }: { product: Products }) {
                     style={{
                         filter: 'invert(100%)',
                         position: 'relative',
-                        top: '-.5vh',
                     }}
                 />
             </button>

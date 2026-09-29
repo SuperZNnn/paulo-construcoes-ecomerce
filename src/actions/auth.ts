@@ -1,13 +1,46 @@
-'use server'
+'use server';
 
-import { gender, Prisma } from "@/generated/prisma/client";
-import { sendEmail } from "@/lib/mailer";
-import { prisma } from "@/lib/prisma";
-import { setSessionToken, verifyToken } from "@/lib/tokens";
-import { RegisterUserEmail } from "@/utils/emailgenerator";
-import bcrypt from 'bcrypt'
-import { cookies } from "next/headers";
-import jwt from 'jsonwebtoken'
+import { gender, Prisma } from '@/generated/prisma/client';
+import { sendEmail } from '@/lib/mailer';
+import { prisma } from '@/lib/prisma';
+import { setSessionToken, verifyToken } from '@/lib/tokens';
+import { RegisterUserEmail } from '@/utils/emailgenerator';
+import bcrypt from 'bcrypt';
+import { cookies } from 'next/headers';
+import jwt from 'jsonwebtoken';
+
+export async function getSession() {
+    const token = (await cookies()).get('session');
+    if (!token)
+        return {
+            success: false,
+            status: 401,
+            data: {
+                code: 'INVALID_TOKEN',
+                message: 'Token inválido ou expirado',
+            },
+        };
+
+    const decodeToken = await verifyToken({ token: token.value });
+    if (!decodeToken.success) {
+        return {
+            success: false,
+            status: 401,
+            data: {
+                code: 'INVALID_TOKEN',
+                message: 'Token inválido ou expirado',
+            },
+        };
+    }
+
+    return {
+        status: 200,
+        success: true,
+        data: decodeToken.data,
+
+        raw: token,
+    };
+}
 
 export async function DeleteExpired() {
     await Promise.all([
@@ -144,7 +177,7 @@ export async function FinishRegister({
 }: {
     bday: string;
     gender: gender;
-    cpf: string
+    cpf: string;
 }) {
     await DeleteExpired();
 
@@ -229,7 +262,7 @@ export async function FinishRegister({
                     bday: birthDate,
                     gender,
                     createdAt: findUser.createdAt,
-                    cpf
+                    cpf,
                 },
             });
 

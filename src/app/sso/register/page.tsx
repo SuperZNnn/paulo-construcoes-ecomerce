@@ -1,8 +1,8 @@
-import Image from 'next/image'
-import styles from '../login/sso.module.css'
-import { RegisterForm } from './clientside'
+import Image from 'next/image';
+import styles from '../login/sso.module.css';
+import { RegisterForm } from './clientside';
 
-export default function Login () {
+export default function Login() {
     return (
         <main className={`${styles.main} normal_main`}>
             <section className={`${styles.logo_area} flex_container column`}>
@@ -17,5 +17,5 @@ export default function Login () {
 
             <RegisterForm />
         </main>
-    )
+    );
 }

@@ -1,5 +1,5 @@
-import Login from "../login/page";
+import Login from '../login/page';
 
 export default function () {
-    return <Login fgPassword/>
+    return <Login fgPassword />;
 }

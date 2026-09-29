@@ -1,17 +1,21 @@
-'use client'
+'use client';
 
-import Image from "next/image";
-import ModalContainer from "../ModalContainer/ModalContainer";
-import styles from '@/app/sso/login/sso.module.css'
-import * as Yup from 'yup'
-import { useForm } from "react-hook-form";
-import { yupResolver } from "@hookform/resolvers/yup";
-import { useSearchParams } from "next/navigation";
-import { useToasts } from "@/hooks/useToasts/useToasts";
-import { useState } from "react";
-import { SendResetPassword } from "@/actions/resetpassword";
+import Image from 'next/image';
+import ModalContainer from '../ModalContainer/ModalContainer';
+import styles from '@/app/sso/login/sso.module.css';
+import * as Yup from 'yup';
+import { useForm } from 'react-hook-form';
+import { yupResolver } from '@hookform/resolvers/yup';
+import { useSearchParams } from 'next/navigation';
+import { useToasts } from '@/hooks/useToasts/useToasts';
+import { useState } from 'react';
+import { SendResetPassword } from '@/actions/resetpassword';
 
-export default function ForgotPasswordModal ({ navigateWithParams }: { navigateWithParams: (path: string) => void }) {
+export default function ForgotPasswordModal({
+    navigateWithParams,
+}: {
+    navigateWithParams: (path: string) => void;
+}) {
     const schema = Yup.object({
         email: Yup.string().email('E-mail inválido').required('Obrigatório'),
     });
@@ -24,7 +28,7 @@ export default function ForgotPasswordModal ({ navigateWithParams }: { navigateW
         resolver: yupResolver(schema),
     });
 
-    const [loading, setLoading] = useState<boolean>(false)
+    const [loading, setLoading] = useState<boolean>(false);
 
     const searchParams = useSearchParams();
     const { addToast, setDone } = useToasts();
@@ -116,5 +120,5 @@ export default function ForgotPasswordModal ({ navigateWithParams }: { navigateW
                 </article>
             )}
         </ModalContainer>
-    )
+    );
 }

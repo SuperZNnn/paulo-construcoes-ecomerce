@@ -10,7 +10,7 @@ export default function ResetPClient({ token }: { token: string }) {
     const router = useRouter();
     const params = useSearchParams();
 
-    const [dots, setDots] = useState<string>('')
+    const [dots, setDots] = useState<string>('');
 
     useEffect(() => {
         const customParams = params.get('more');
@@ -40,8 +40,10 @@ export default function ResetPClient({ token }: { token: string }) {
     }, []);
 
     return (
-        <main className='normal_main' style={{ backgroundColor: 'var(--blue)' }}>
-
+        <main
+            className='normal_main'
+            style={{ backgroundColor: 'var(--blue)' }}
+        >
             <section>
                 <h1
                     style={{

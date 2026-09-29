@@ -37,9 +37,7 @@ export default function RootLayout({ children }: LayoutProps<'/'>) {
                     easing='ease'
                     speed={200}
                 />
-                <ToastsCtxProvider>
-                    {children}
-                </ToastsCtxProvider>
+                <ToastsCtxProvider>{children}</ToastsCtxProvider>
             </body>
         </html>
     );

@@ -68,3 +68,11 @@ model TokenManager {
 enum TokenType {
   resetpassword
 }
+
+model ClientCart {
+  id        String @id @default(cuid())
+
+  productId String
+  quantity  Int
+  
+}

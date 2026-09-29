@@ -1,78 +1,88 @@
-'use client'
+'use client';
 
-import { useForm } from 'react-hook-form'
-import styles from './sso.module.css'
-import * as Yup from 'yup'
-import { yupResolver } from '@hookform/resolvers/yup'
-import { useCallback, useState } from 'react'
-import Link from 'next/link'
-import { useToasts } from '@/hooks/useToasts/useToasts'
-import { TryLogin } from '@/actions/auth'
-import { usePathname, useRouter, useSearchParams } from 'next/navigation'
-import ForgotPasswordModal from '@/components/ForgotPasswordModal'
-import Image from 'next/image'
-import { googleLogin } from '@/lib/firebase'
-import { ValidateFirebaseToken } from '@/actions/firebase'
+import { useForm } from 'react-hook-form';
+import styles from './sso.module.css';
+import * as Yup from 'yup';
+import { yupResolver } from '@hookform/resolvers/yup';
+import { useCallback, useState } from 'react';
+import Link from 'next/link';
+import { useToasts } from '@/hooks/useToasts/useToasts';
+import { TryLogin } from '@/actions/auth';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
+import ForgotPasswordModal from '@/components/ForgotPasswordModal';
+import Image from 'next/image';
+import { googleLogin } from '@/lib/firebase';
+import { ValidateFirebaseToken } from '@/actions/firebase';
 
-export function LoginForm ({ fgPassword }: { fgPassword?: boolean }) {
-    const [loading, setLoading] = useState<boolean>(false)
+export function LoginForm({ fgPassword }: { fgPassword?: boolean }) {
+    const [loading, setLoading] = useState<boolean>(false);
 
     const schema = Yup.object({
         email: Yup.string().email('Inválido').required('Obrigatório'),
-        password: Yup.string().required('Obrigatório')
-    })
+        password: Yup.string().required('Obrigatório'),
+    });
 
-    const { register, handleSubmit, formState: { errors } } = useForm({
-        resolver: yupResolver(schema)
-    })
+    const {
+        register,
+        handleSubmit,
+        formState: { errors },
+    } = useForm({
+        resolver: yupResolver(schema),
+    });
     const { addToast, setDone } = useToasts();
-    const router = useRouter()
-    const searchParams = useSearchParams()
-    const pathname = usePathname()
+    const router = useRouter();
+    const searchParams = useSearchParams();
+    const pathname = usePathname();
 
-    const redirect = searchParams.get('redirect')
+    const redirect = searchParams.get('redirect');
 
-    const onSubmit = useCallback(async (data: { email: string, password: string }) => {
-        if (loading) return
-        
-        setLoading(true);
-        const toast = addToast({ text: 'Carregando Dados', type: 'loading' });
+    const onSubmit = useCallback(
+        async (data: { email: string; password: string }) => {
+            if (loading) return;
 
-        const response = await TryLogin({
-            email: data.email,
-            password: data.password,
-        });
-        if (response.success) {
-            addToast({ text: 'Successo!', type: 'success' });
+            setLoading(true);
+            const toast = addToast({
+                text: 'Carregando Dados',
+                type: 'loading',
+            });
 
-            if (response.data.code === 'REDIRECT_2FA') {
-                router.push(
-                    `/sso/twofactor${redirect ? `?redirect=${redirect}` : ''}`,
-                );
+            const response = await TryLogin({
+                email: data.email,
+                password: data.password,
+            });
+            if (response.success) {
+                addToast({ text: 'Successo!', type: 'success' });
 
-                setDone(toast!);
-                return;
+                if (response.data.code === 'REDIRECT_2FA') {
+                    router.push(
+                        `/sso/twofactor${redirect ? `?redirect=${redirect}` : ''}`,
+                    );
+
+                    setDone(toast!);
+                    return;
+                }
+
+                router.push('/');
+            } else if (response.status === 401) {
+                addToast({
+                    text: 'E-mail e/ou senha incorretos!',
+                    type: 'err',
+                });
+            } else if (response.status === 403) {
+                addToast({
+                    text: 'Finalize seu registro pelo seu E-mail!',
+                    type: 'warn',
+                });
+            } else {
+                addToast({ text: 'Erro interno', type: 'err' });
             }
 
-            router.push('/')
-        } else if (response.status === 401) {
-            addToast({
-                text: 'E-mail e/ou senha incorretos!',
-                type: 'err',
-            });
-        } else if (response.status === 403) {
-            addToast({
-                text: 'Finalize seu registro pelo seu E-mail!',
-                type: 'warn',
-            });
-        } else {
-            addToast({ text: 'Erro interno', type: 'err' });
-        }
+            setDone(toast!);
 
-        setDone(toast!);
-
-        setLoading(false);
-    }, [loading])
+            setLoading(false);
+        },
+        [loading],
+    );
 
     const navigateWithParams = (path: string) => {
         const params = searchParams.toString();
@@ -94,7 +104,7 @@ export function LoginForm ({ fgPassword }: { fgPassword?: boolean }) {
         setDone(toast!);
 
         if (res.status === 200) {
-            addToast({ text: 'Sucesso!', type: 'success' })
+            addToast({ text: 'Sucesso!', type: 'success' });
 
             if (redirect) {
                 router.push(redirect);
@@ -118,16 +128,31 @@ export function LoginForm ({ fgPassword }: { fgPassword?: boolean }) {
 
     return (
         <>
-            <form className={`${styles.form} flex_container column`} onSubmit={handleSubmit(onSubmit)}>
+            <form
+                className={`${styles.form} flex_container column`}
+                onSubmit={handleSubmit(onSubmit)}
+            >
                 <h2>Acesse sua conta</h2>
 
                 <div className='input_group _100'>
-                    <label htmlFor="email">E-mail {errors.email && <span>{errors.email.message}</span>}</label>
-                    <input id='email' {...register('email')}/>
+                    <label htmlFor='email'>
+                        E-mail{' '}
+                        {errors.email && <span>{errors.email.message}</span>}
+                    </label>
+                    <input id='email' {...register('email')} />
                 </div>
                 <div className='input_group _100'>
-                    <label htmlFor="password">Senha {errors.password && <span>{errors.password.message}</span>}</label>
-                    <input id='password' type={'password'} {...register('password')}/>
+                    <label htmlFor='password'>
+                        Senha{' '}
+                        {errors.password && (
+                            <span>{errors.password.message}</span>
+                        )}
+                    </label>
+                    <input
+                        id='password'
+                        type={'password'}
+                        {...register('password')}
+                    />
                 </div>
                 <a
                     href='/sso/forgotpassword'
@@ -156,12 +181,19 @@ export function LoginForm ({ fgPassword }: { fgPassword?: boolean }) {
                 >
                     Esqueci minha senha
                 </a>
-                
-                <div className='flex_container' style={{ width: '100%', gap: '1vh' }}>
-                    <button className='simple_button' disabled={loading}>Entrar</button>
+
+                <div
+                    className='flex_container'
+                    style={{ width: '100%', gap: '1vh' }}
+                >
+                    <button className='simple_button' disabled={loading}>
+                        Entrar
+                    </button>
 
                     <Link href={'/sso/register'} style={{ width: '100%' }}>
-                        <button className='simple_button' type='button'>Criar conta</button>
+                        <button className='simple_button' type='button'>
+                            Criar conta
+                        </button>
                     </Link>
                 </div>
 
@@ -205,5 +237,5 @@ export function LoginForm ({ fgPassword }: { fgPassword?: boolean }) {
                 <ForgotPasswordModal navigateWithParams={navigateWithParams} />
             )}
         </>
-    )
+    );
 }

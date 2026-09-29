@@ -1,15 +1,15 @@
-'use client'
+'use client';
 
 import { yupResolver } from '@hookform/resolvers/yup';
 import { useForm } from 'react-hook-form';
-import * as Yup from 'yup'
-import styles from '../login/sso.module.css'
+import * as Yup from 'yup';
+import styles from '../login/sso.module.css';
 import { useToasts } from '@/hooks/useToasts/useToasts';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { CancelResetPass, ResetPassword } from '@/actions/resetpassword';
 
-export default function ResetPasswordForm () {
+export default function ResetPasswordForm() {
     const schema = Yup.object({
         password: Yup.string()
             .required('Obrigatório')
@@ -57,7 +57,7 @@ export default function ResetPasswordForm () {
         setDone(toast!);
     };
 
-    return(
+    return (
         <form
             className={`${styles.form} flex_container column`}
             style={{ padding: '1vh' }}
@@ -91,11 +91,19 @@ export default function ResetPasswordForm () {
                     {...register('c_password')}
                 />
             </div>
-            <div className='input_group clear _100' style={{ display: 'flex', gap: '.5vh', marginTop: '-2vh' }}>
-                <input type="checkbox" id="seePassword" checked={seePassword} onChange={(e) => {
-                    setSeePassword(e.target.checked)
-                }}/>
-                <label htmlFor="seePassword">Ver senha</label>
+            <div
+                className='input_group clear _100'
+                style={{ display: 'flex', gap: '.5vh', marginTop: '-2vh' }}
+            >
+                <input
+                    type='checkbox'
+                    id='seePassword'
+                    checked={seePassword}
+                    onChange={(e) => {
+                        setSeePassword(e.target.checked);
+                    }}
+                />
+                <label htmlFor='seePassword'>Ver senha</label>
             </div>
 
             <div
@@ -122,5 +130,5 @@ export default function ResetPasswordForm () {
                 </button>
             </div>
         </form>
-    )
+    );
 }

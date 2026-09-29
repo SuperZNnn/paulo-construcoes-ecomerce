@@ -11,8 +11,6 @@ import { Suspense } from 'react';
 import NavClientSide from './clientside';
 
 export default function MainHeader() {
-    
-
     return (
         <header className={`${styles.header}`}>
             <section className={`${styles.main_info} flex_container between`}>
@@ -39,7 +37,7 @@ export default function MainHeader() {
 
                 <section className={`${styles.client_controls} flex_container`}>
                     <Suspense>
-                        <LoadNav/>
+                        <LoadNav />
                     </Suspense>
                 </section>
             </nav>
@@ -50,11 +48,11 @@ export default function MainHeader() {
 const LoadNav = async () => {
     const sessionToken = (await cookies()).get('session');
 
-    let user
+    let user;
 
     if (sessionToken) {
         const result = await verifyToken({ token: sessionToken.value });
-        
+
         const tokenData = result.data as { email: string };
 
         user = await prisma.user.findUnique({
@@ -67,7 +65,5 @@ const LoadNav = async () => {
         }
     }
 
-    return (
-        <NavClientSide user={!!user}/>
-    )
-}
+    return <NavClientSide user={!!user} />;
+};

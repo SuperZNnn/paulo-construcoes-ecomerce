@@ -59,11 +59,7 @@ export async function setResetPasswordCookie(token: string) {
     return { success: true };
 }
 
-export async function setSessionToken({
-    email,
-}: {
-    email: string;
-}) {
+export async function setSessionToken({ email }: { email: string }) {
     const jwtSecret = process.env.JWT_SECRET;
     if (!jwtSecret)
         return {

@@ -1,0 +1,67 @@
+import { CartData } from '@/actions/commerce';
+import { DestroySessionComp } from '@/components/Client/session';
+import { prisma } from '@/lib/prisma';
+import { verifyToken } from '@/lib/tokens';
+import { cookies } from 'next/headers';
+import { redirect } from 'next/navigation';
+import Countdown, { Teste } from './countdown';
+import styles from './cart.module.css';
+import { CartList } from './clientside';
+
+export default async function () {
+    let cart: CartData[] = [];
+    let exp: number | undefined;
+
+    const sessionToken = (await cookies()).get('session');
+    if (sessionToken) {
+        const result = await verifyToken({ token: sessionToken.value });
+        if (!result.success) redirect('/sso/auth');
+
+        const tokenData = result.data as { email: string };
+
+        const user = await prisma.user.findUnique({
+            where: {
+                email: tokenData.email,
+            },
+        });
+        if (!user) {
+            return <DestroySessionComp />;
+        }
+    } else {
+        const cartToken = (await cookies()).get('cart');
+        if (cartToken) {
+            const result = await verifyToken({ token: cartToken.value });
+            const cartSession = (result.data as any).cart as CartData[];
+
+            cart = cartSession;
+            exp = (result.data as any).exp;
+        }
+    }
+
+    return (
+        <section className={`${styles.section} flex_container column clear`}>
+            <header className='flex_container between'>
+                <h1>CARRINHO</h1>
+
+                {cart.length > 0 && (
+                    <p>
+                        Você não possui cadastro!
+                        <br />
+                        {exp && (
+                            <>
+                                Seu carrinho vai expirar em:{' '}
+                                <b>
+                                    <Countdown expiresAt={exp} />
+                                </b>
+                            </>
+                        )}
+                    </p>
+                )}
+            </header>
+
+            <section className='flex_container clear column'>
+                <CartList data={cart} />
+            </section>
+        </section>
+    );
+}

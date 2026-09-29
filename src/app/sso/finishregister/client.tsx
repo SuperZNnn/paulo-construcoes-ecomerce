@@ -1,15 +1,12 @@
 'use client';
 
-import {
-    FinishRegister,
-    CancelRegister,
-} from '@/actions/auth';
+import { FinishRegister, CancelRegister } from '@/actions/auth';
 import { gender } from '@/generated/prisma/enums';
 import { useToasts } from '@/hooks/useToasts/useToasts';
 import { yupResolver } from '@hookform/resolvers/yup';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useRef, useState } from 'react';
-import styles from '../login/sso.module.css'
+import styles from '../login/sso.module.css';
 import { useForm } from 'react-hook-form';
 import * as Yup from 'yup';
 import { isValidCpf } from '@/utils/validators';
@@ -27,11 +24,12 @@ export function FinishForm() {
             .notOneOf(['-1'], 'Selecione uma opção'),
         cpf: Yup.string()
             .required('Obrigatório')
-            .matches(
-                /^\d{3}\.\d{3}\.\d{3}-\d{2}$/,
+            .matches(/^\d{3}\.\d{3}\.\d{3}-\d{2}$/, 'CPF inválido')
+            .test(
+                'valid-cpf',
                 'CPF inválido',
-            )
-            .test('valid-cpf', 'CPF inválido', (value) => !!value && isValidCpf(value))
+                (value) => !!value && isValidCpf(value),
+            ),
     });
 
     const {
@@ -49,7 +47,7 @@ export function FinishForm() {
     const router = useRouter();
     const searchParams = useSearchParams();
 
-    const redirect = searchParams.get('redirect')
+    const redirect = searchParams.get('redirect');
 
     const [loading, setLoading] = useState<boolean>(false);
 
@@ -71,12 +69,11 @@ export function FinishForm() {
             addToast({ text: 'Usuário registrado!', type: 'success' });
 
             if (redirect) {
-                router.push(redirect)
-                return
+                router.push(redirect);
+                return;
             }
 
-            router.push('/')
-
+            router.push('/');
         } else if (response.status === 400) {
             addToast({ text: 'Data inválida', type: 'err' });
             setFocus('bday');
@@ -123,15 +120,9 @@ export function FinishForm() {
                 '$1.$2.$3-$4',
             );
         } else if (value.length > 6) {
-            value = value.replace(
-                /^(\d{3})(\d{3})(\d{0,3})/,
-                '$1.$2.$3',
-            );
+            value = value.replace(/^(\d{3})(\d{3})(\d{0,3})/, '$1.$2.$3');
         } else if (value.length > 3) {
-            value = value.replace(
-                /^(\d{3})(\d{0,3})/,
-                '$1.$2',
-            );
+            value = value.replace(/^(\d{3})(\d{0,3})/, '$1.$2');
         }
 
         setValue('cpf', value, { shouldValidate: true });

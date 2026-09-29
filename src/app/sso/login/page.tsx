@@ -1,8 +1,8 @@
-import Image from 'next/image'
-import styles from './sso.module.css'
-import { LoginForm } from './clientside'
+import Image from 'next/image';
+import styles from './sso.module.css';
+import { LoginForm } from './clientside';
 
-export default function Login ({ fgPassword }: { fgPassword?: boolean }) {
+export default function Login({ fgPassword }: { fgPassword?: boolean }) {
     return (
         <main className={`${styles.main} normal_main`}>
             <section className={`${styles.logo_area} flex_container column`}>
@@ -15,7 +15,7 @@ export default function Login ({ fgPassword }: { fgPassword?: boolean }) {
                 <h1>Paulo Construções</h1>
             </section>
 
-            <LoginForm fgPassword={fgPassword}/>
+            <LoginForm fgPassword={fgPassword} />
         </main>
-    )
+    );
 }
