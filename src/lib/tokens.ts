@@ -82,6 +82,8 @@ export async function setSessionToken({ email }: { email: string }) {
         path: '/',
         maxAge: 60 * 60 * 4,
     });
+
+    cookieStore.delete('cart');
 }
 
 export async function validateSession() {

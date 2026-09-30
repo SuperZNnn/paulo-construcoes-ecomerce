@@ -6,11 +6,12 @@ import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import Countdown, { Teste } from './countdown';
 import styles from './cart.module.css';
-import { CartList } from './clientside';
+import { CartList, FinishButton } from './clientside';
 
 export default async function () {
     let cart: CartData[] = [];
     let exp: number | undefined;
+    let hasSession: boolean = false;
 
     const sessionToken = (await cookies()).get('session');
     if (sessionToken) {
@@ -27,6 +28,12 @@ export default async function () {
         if (!user) {
             return <DestroySessionComp />;
         }
+
+        const userCart = await prisma.clientCart.findMany({
+            where: { userEmail: user.email },
+        });
+        cart = userCart;
+        hasSession = true;
     } else {
         const cartToken = (await cookies()).get('cart');
         if (cartToken) {
@@ -43,7 +50,7 @@ export default async function () {
             <header className='flex_container between'>
                 <h1>CARRINHO</h1>
 
-                {cart.length > 0 && (
+                {!hasSession && cart.length > 0 && (
                     <p>
                         Você não possui cadastro!
                         <br />
@@ -59,9 +66,13 @@ export default async function () {
                 )}
             </header>
 
-            <section className='flex_container clear column'>
+            <section id='item_list' className='flex_container clear column'>
                 <CartList data={cart} />
             </section>
+
+            <div className={`${styles.finish_payment} flex_container`}>
+                <FinishButton/>
+            </div>
         </section>
     );
 }

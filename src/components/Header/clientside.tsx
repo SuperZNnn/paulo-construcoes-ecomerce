@@ -52,6 +52,8 @@ export default function NavClientSide({ user }: { user: boolean }) {
 
                         setClientChange(false);
                         router.refresh();
+
+                        document.querySelector('#item_list')?.remove();
                     }}
                 >
                     <button className='flex_container'>

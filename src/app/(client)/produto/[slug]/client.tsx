@@ -30,11 +30,14 @@ export default function CheckoutActions({ product }: { product: Products }) {
             ),
             product: product.id,
         });
+
         if (!response.success) {
             if (response.status === 409) {
                 addToast({ text: 'Estoque insuficiente!', type: 'err' });
                 return;
             }
+
+            console.log(response);
 
             addToast({ text: 'Erro ao adicionar ao carrinho!', type: 'err' });
             return;

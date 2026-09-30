@@ -3,6 +3,42 @@
     height: 87.5vh;
     position: fixed;
     top: 12.5vh;
+    transition: 0.2s;
+    transform: translate(0vh);
+
+    @media (max-width: 900px) {
+        transform: translate(-30vh);
+        z-index: 5;
+
+        &.open {
+            transform: translate(0vh);
+        }
+    }
 
     background-color: var(--black-fs3);
+}
+
+.burger_button {
+    position: fixed;
+    bottom: 1vh;
+    z-index: 5;
+    background-color: var(--blue-fs7);
+    width: 5vh;
+    height: 5vh;
+    border-radius: 0.5vh;
+    border: none;
+    cursor: pointer;
+    transition: 0.2s;
+    padding: 1vh 0.5vh;
+
+    @media (min-width: 901px) {
+        display: none;
+    }
+
+    div {
+        width: 100%;
+        height: 0.5vh;
+        background-color: var(--pink);
+        border-radius: 0.5vh;
+    }
 }

@@ -39,6 +39,7 @@ model User {
   recoveryCodes     Json?
 
   createdAt         DateTime
+  cart              ClientCart[]    @relation("Cart")
 }
 enum gender {
   male
@@ -74,5 +75,7 @@ model ClientCart {
 
   productId String
   quantity  Int
-  
+
+  userEmail String
+  user      User   @relation("Cart", fields: [userEmail], references: [email])
 }

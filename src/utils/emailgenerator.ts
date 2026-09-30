@@ -11,13 +11,13 @@ export const RegisterUserEmail = ({
 }) => `<html>
 <body style="margin:0; padding:0;">
 
-<table width="100%" cellpadding="0" cellspacing="0" style="background-image: url('https://oyim-monit-photos.s3.sa-east-1.amazonaws.com/email_assets/arcadium_bg.png'); background-position: center; background-size: cover;">
+<table width="100%" cellpadding="0" cellspacing="0" style="background-color: #3b3f8c; background-position: center; background-size: cover;">
   <tr>
     <td align="center">
       <table width="600" cellpadding="0" cellspacing="0" style="padding: 20px;">
         <tr>
           <td align="center">
-            <img src="https://oyim-monit-photos.s3.sa-east-1.amazonaws.com/email_assets/arcadium_logo.png"
+            <img src="https://oyim-monit-photos.s3.sa-east-1.amazonaws.com/email_assets/paulo_logo.png"
               width="200"
               style="display:block; filter: drop-shadow(0px 0px 10px rgba(218,218,218,1));">
           </td>
@@ -42,7 +42,7 @@ export const RegisterUserEmail = ({
         <tr>
           <td align="center" style="padding-top: 20px;">
             <a href="${process.env.NEXT_PUBLIC_APP_URL}/token/authorize/register?token=${token}&id=${id}${params ? `&more=${encodeURIComponent(params)}` : ''}"
-              style="background-color:#261A73; color:#dadada; text-decoration:none; padding:12px 25px; font-family: Arial, sans-serif; font-weight:bold; border-radius:5px; display:inline-block;">
+              style="background-color:#f23545; color:#f2f2f2; text-decoration:none; padding:12px 25px; font-family: Arial, sans-serif; font-weight:bold; border-radius:5px; display:inline-block;">
               Continuar com registro
             </a>
           </td>
@@ -72,13 +72,13 @@ export const ResetPasswordEmail = ({
 }) => `<html>
 <body style="margin:0; padding:0;">
 
-<table width="100%" cellpadding="0" cellspacing="0" style="background-image: url('https://oyim-monit-photos.s3.sa-east-1.amazonaws.com/email_assets/arcadium_bg.png'); background-position: center; background-size: cover;">
+<table width="100%" cellpadding="0" cellspacing="0" style="background-color: #3b3f8c; background-position: center; background-size: cover;">
   <tr>
     <td align="center">
       <table width="600" cellpadding="0" cellspacing="0" style="padding: 20px;">
         <tr>
           <td align="center">
-            <img src="https://oyim-monit-photos.s3.sa-east-1.amazonaws.com/email_assets/arcadium_logo.png"
+            <img src="https://oyim-monit-photos.s3.sa-east-1.amazonaws.com/email_assets/paulo_logo.png"
               width="200"
               style="display:block; filter: drop-shadow(0px 0px 10px rgba(218,218,218,1));">
           </td>
@@ -103,7 +103,7 @@ export const ResetPasswordEmail = ({
         <tr>
           <td align="center" style="padding-top: 20px;">
             <a href="${process.env.NEXT_PUBLIC_APP_URL}/token/authorize/resetpassword?email=${email}&token=${token}&id=${id}${params ? `&more=${encodeURIComponent(params)}` : ''}"
-              style="background-color:#261A73; color:#dadada; text-decoration:none; padding:12px 25px; font-family: Arial, sans-serif; font-weight:bold; border-radius:5px; display:inline-block;">
+              style="background-color:#f23545; color:#f2f2f2; text-decoration:none; padding:12px 25px; font-family: Arial, sans-serif; font-weight:bold; border-radius:5px; display:inline-block;">
               Redefina sua senha
             </a>
           </td>

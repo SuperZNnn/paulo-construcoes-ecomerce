@@ -2,21 +2,19 @@
 
 import { copyToClipboard } from '@/utils/clipboard';
 import styles from './share.module.css';
-import { usePathname } from 'next/navigation';
+import { usePathname, useSearchParams } from 'next/navigation';
 
 const typeMap = {
     copy: {
         backgroundColor: 'var(--black)',
         image: '/images/icons/chain.png',
         alt: 'Copiar Link',
-
         wh: null,
     },
     whatsapp: {
         backgroundColor: '#25D366',
         image: '/images/icons/whatsapp.png',
         alt: 'Compartilhar no whatsapp',
-
         wh: 32,
     },
 };
@@ -33,8 +31,12 @@ export default function ShareButton({
     data?: ShareData;
 }) {
     const pathname = usePathname();
+    const searchParams = useSearchParams();
 
-    const targetUrl = `${process.env.NEXT_PUBLIC_APP_URL || ''}${pathname}`;
+    const queryString = searchParams.toString();
+    const currentPathWithQuery = queryString ? `${pathname}?${queryString}${pathname === '/finalizarpagamento'?'&shared=1':''}` : pathname;
+
+    const targetUrl = `${process.env.NEXT_PUBLIC_APP_URL || ''}${currentPathWithQuery}`;
 
     const whatsappMessage = encodeURIComponent(
         `${data?.name ? `${data.name}\n` : ''}${targetUrl}`,
@@ -56,9 +58,9 @@ export default function ShareButton({
             onClick={handleClick}
         >
             <button
+                type="button"
                 className={styles.button}
                 style={{ backgroundColor: typeMap[type].backgroundColor }}
-                onClick={handleClick}
             >
                 <img
                     src={typeMap[type].image}
@@ -66,7 +68,7 @@ export default function ShareButton({
                     height={typeMap[type].wh ?? 20}
                     alt={typeMap[type].alt}
                     title={typeMap[type].alt}
-                    style={{ filter: type === 'copy' ? 'invert(100%)' : '' }}
+                    style={{ filter: type === 'copy' ? 'invert(100%)' : 'none' }}
                 />
             </button>
         </a>

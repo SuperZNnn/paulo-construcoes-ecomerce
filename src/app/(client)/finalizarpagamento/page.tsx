@@ -1,0 +1,34 @@
+import { CartData } from "@/actions/commerce"
+import { verifyToken } from "@/lib/tokens"
+import { redirect } from "next/navigation"
+import styles from './finishpayment.module.css'
+import ShareButton from "@/components/ProductPage/share"
+import FinishPaymentClientSide from "./clientside"
+
+export default async function ({ searchParams }: { searchParams: Promise<{ cart?: string; shared: string }> }) {
+    const { cart, shared } = await searchParams
+    if (!cart) redirect('/carrinho')
+    
+
+    const getCart = await verifyToken({ token: cart })
+    if (!getCart.success) redirect('/carrinho')
+    
+    const cartData = (getCart.data as any).cart as CartData[]
+        
+    return (
+        <section className={`${styles.section}`}>
+            <h2>Finalize sua compra</h2>
+
+            <article className={styles.buydata}>
+                <header>
+                    <p style={{ fontFamily: 'var(--font-inter)', fontSize: '.8rem' }}>{shared?'Você está em um carrinho compartilhado!':'Você pode compartilhar seu carrinho!'}</p>
+                    {!shared && <div className={`${styles.share}`}>
+                        <ShareButton type="copy"/>
+                    </div>}
+                </header>
+
+                <FinishPaymentClientSide products={cartData} />
+            </article>
+        </section>
+    )
+}

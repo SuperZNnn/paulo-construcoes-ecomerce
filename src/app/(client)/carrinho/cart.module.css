@@ -59,6 +59,13 @@
     .image_container {
         height: 15vh;
         width: 15vh;
+
+        @media (max-height: 687){
+            img{
+                height: 13vh;
+                width: 13vh;
+            }
+        }
     }
 
     .display_info {
@@ -72,6 +79,31 @@
         .price {
             font-family: var(--font-inter);
             color: var(--black);
+
+            @media (max-height: 687) {
+                font-size: .75rem;
+            }
         }
     }
+}
+
+.finish_payment {
+    position: fixed;
+    bottom: 0;
+
+    background-color: var(--black-fs3);
+    width: calc((100%) - 2vh);
+    left: 1vh;
+    height: 7.5vh;
+    border-radius: 0.5vh 0.5vh 0 0;
+
+    button {
+        width: 45vh;
+    }
+}
+
+.total_price{
+    position: fixed;
+    bottom: 8.5vh;
+    font-family: var(--font-inter);
 }
