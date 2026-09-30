@@ -27,8 +27,22 @@ export const metadata: Metadata = {
         title: 'Paulo Construções',
         url: process.env.NEXT_PUBLIC_APP_URL!,
         description,
-        images: [],
+        images: [
+            {
+                url: '/images/web_thumb.jpg',
+                width: 512,
+                height: 512,
+            }
+        ],
+        locale: 'pt_BR',
+        type: 'website'
     },
+    twitter: {
+        card: 'summary_large_image',
+        title: 'Paulo Construções',
+        description,
+        images: ['/images/web_thumb.jpg']
+    }
 };
 
 export default function RootLayout({ children }: LayoutProps<'/'>) {
