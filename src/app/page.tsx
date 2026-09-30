@@ -18,6 +18,7 @@ export default function MainPage() {
                         <ProductsContainer categorie='bestseller' />
                         <ProductsContainer categorie='ferramentas' />
                         <ProductsContainer categorie='encanamento' />
+                        <ProductsContainer categorie='encanamento' />
                     </div>
                 </section>
             </div>
