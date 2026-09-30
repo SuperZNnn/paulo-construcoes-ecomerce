@@ -60,8 +60,8 @@
         height: 15vh;
         width: 15vh;
 
-        @media (max-height: 687){
-            img{
+        @media (max-height: 687) {
+            img {
                 height: 13vh;
                 width: 13vh;
             }
@@ -81,7 +81,7 @@
             color: var(--black);
 
             @media (max-height: 687) {
-                font-size: .75rem;
+                font-size: 0.75rem;
             }
         }
     }
@@ -102,7 +102,7 @@
     }
 }
 
-.total_price{
+.total_price {
     position: fixed;
     bottom: 8.5vh;
     font-family: var(--font-inter);

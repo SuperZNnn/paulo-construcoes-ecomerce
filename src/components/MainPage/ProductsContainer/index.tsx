@@ -41,9 +41,11 @@ const LoadingComponent = ({ categorie }: { categorie: Categorie }) => {
                 style={{ marginTop: '1vh' }}
                 className={styles.gridContainer}
             >
-                {Array.from({ length: 6 }, (_, index) => (
-                    <Product key={index} suspense />
-                ))}
+                <div className={styles.scroller}>
+                    {Array.from({ length: 6 }, (_, index) => (
+                        <Product key={index} suspense />
+                    ))}
+                </div>
             </section>
         </article>
     );
@@ -71,9 +73,11 @@ const FullComponent = async ({ categorie }: { categorie: Categorie }) => {
                 style={{ marginTop: '1vh' }}
                 className={styles.gridContainer}
             >
-                {products.map((item) => (
-                    <Product data={item} key={item.id} />
-                ))}
+                <div className={styles.scroller}>
+                    {products.map((item) => (
+                        <Product data={item} key={item.id} />
+                    ))}
+                </div>
             </section>
         </article>
     );
@@ -89,12 +93,15 @@ export const Product = ({
     return (
         <>
             {!suspense && data && (
-                <Link href={`/produto/${data.slug}`}>
+                <Link
+                    href={`/produto/${data.slug}`}
+                    style={{ display: 'block', flexShrink: 0 }}
+                >
                     <article
                         className={`${styles.product} flex_container between column clear`}
                     >
                         <Image
-                            src={data!.image}
+                            src={data.image}
                             width={128}
                             height={128}
                             alt={`Produto ${data.productName}`}

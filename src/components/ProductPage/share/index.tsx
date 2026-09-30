@@ -34,7 +34,9 @@ export default function ShareButton({
     const searchParams = useSearchParams();
 
     const queryString = searchParams.toString();
-    const currentPathWithQuery = queryString ? `${pathname}?${queryString}${pathname === '/finalizarpagamento'?'&shared=1':''}` : pathname;
+    const currentPathWithQuery = queryString
+        ? `${pathname}?${queryString}${pathname === '/finalizarpagamento' ? '&shared=1' : ''}`
+        : pathname;
 
     const targetUrl = `${process.env.NEXT_PUBLIC_APP_URL || ''}${currentPathWithQuery}`;
 
@@ -58,7 +60,7 @@ export default function ShareButton({
             onClick={handleClick}
         >
             <button
-                type="button"
+                type='button'
                 className={styles.button}
                 style={{ backgroundColor: typeMap[type].backgroundColor }}
             >
@@ -68,7 +70,9 @@ export default function ShareButton({
                     height={typeMap[type].wh ?? 20}
                     alt={typeMap[type].alt}
                     title={typeMap[type].alt}
-                    style={{ filter: type === 'copy' ? 'invert(100%)' : 'none' }}
+                    style={{
+                        filter: type === 'copy' ? 'invert(100%)' : 'none',
+                    }}
                 />
             </button>
         </a>

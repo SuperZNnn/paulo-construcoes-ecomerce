@@ -164,7 +164,7 @@ a {
         cursor: wait;
     }
 
-    @media(min-height: 950px) {
+    @media (min-height: 950px) {
         font-size: 1rem;
     }
 }

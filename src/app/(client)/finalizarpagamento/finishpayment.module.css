@@ -1,22 +1,22 @@
-.section{
-    h2{
+.section {
+    h2 {
         font-family: var(--font-sansation);
         margin-bottom: 1vh;
     }
 
-    .share{
-        margin-top: .5vh;
+    .share {
+        margin-top: 0.5vh;
     }
 }
 
-.buydata{
+.buydata {
     section {
         margin-top: 5vh;
     }
 }
 
-.ret_options{
-    h4{
+.ret_options {
+    h4 {
         font-family: var(--font-sansation);
     }
 
@@ -28,7 +28,7 @@
         padding: 1vh;
         border-radius: 1vh;
 
-        button{
+        button {
             width: 22vh;
             height: 5vh;
             background: transparent;
@@ -38,7 +38,7 @@
             cursor: pointer;
             font-family: var(--font-inter);
 
-            @media(min-height: 950px) {
+            @media (min-height: 950px) {
                 font-size: 1rem;
             }
         }
@@ -49,17 +49,17 @@
             height: 5vh;
             background-color: var(--blue-fs3);
             transform: translateX(-11.5vh);
-            transition: .2s;
-            border-radius: .5vh;
+            transition: 0.2s;
+            border-radius: 0.5vh;
 
-            &.shop{
+            &.shop {
                 transform: translateX(11.5vh);
             }
         }
     }
 }
 
-.cart_product{
+.cart_product {
     margin-top: 1vh;
     background-color: var(--blue-fs3);
     width: 100vh;
@@ -75,19 +75,20 @@
         }
     }
 
-    h4{
+    h4 {
         font-family: var(--font-sansation);
     }
-    p{
+    p {
         font-family: var(--font-inter);
     }
 
-    .display_info{
+    .display_info {
         margin-left: 1vh;
     }
 }
 
-.product_list, .change_options{
+.product_list,
+.change_options {
     @media (max-width: 1040px) {
         width: 100%;
     }
@@ -98,7 +99,7 @@
     }
 }
 
-.general{
+.general {
     @media (max-width: 1040px) {
         flex-direction: column;
     }
@@ -109,22 +110,22 @@
     }
 }
 
-.prices_list{
+.prices_list {
     position: fixed;
     top: 50%;
     right: 1vh;
     transform: translateY(-50%);
 
-    input{
+    input {
         font-family: var(--font-inter);
-        padding: .5vh;
-        border: .3vh solid var(--black-fs5);
+        padding: 0.5vh;
+        border: 0.3vh solid var(--black-fs5);
         outline: none;
-        border-radius: .5vh;
+        border-radius: 0.5vh;
         background: transparent;
     }
 
-    @media (max-width: 1040px){
+    @media (max-width: 1040px) {
         position: relative;
         transform: translateX(-50%);
         margin-top: 1vh;
@@ -142,7 +143,7 @@
     width: 40vh;
     font-family: var(--font-inter);
 
-    h3{
+    h3 {
         font-family: var(--font-sansation);
     }
 }

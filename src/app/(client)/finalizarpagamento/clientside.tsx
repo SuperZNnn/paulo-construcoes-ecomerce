@@ -30,7 +30,7 @@ export default function FinishPaymentClientSide({
         products.map((item) => ({
             cartItem: item,
             selected: true,
-        }))
+        })),
     );
 
     const [address, setAddress] = useState<AddressData>({
@@ -47,12 +47,14 @@ export default function FinishPaymentClientSide({
                 items.map(async (item) => {
                     if (item.info) return item;
 
-                    const response = await getProductInfo(item.cartItem.productId);
+                    const response = await getProductInfo(
+                        item.cartItem.productId,
+                    );
                     if (response.success && response.data) {
                         return { ...item, info: response.data };
                     }
                     return item;
-                })
+                }),
             );
 
             setItems(updatedItems);
@@ -66,8 +68,8 @@ export default function FinishPaymentClientSide({
             prev.map((item) =>
                 item.cartItem.id === id
                     ? { ...item, selected: !item.selected }
-                    : item
-            )
+                    : item,
+            ),
         );
     };
 
@@ -82,7 +84,10 @@ export default function FinishPaymentClientSide({
 
     const handleAddressChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         const { name, value } = e.target;
-        setAddress((prev) => ({ ...prev, [name]: name === 'number' ? value.replace(/\D/g, '') : value }));
+        setAddress((prev) => ({
+            ...prev,
+            [name]: name === 'number' ? value.replace(/\D/g, '') : value,
+        }));
         if (errorMessage) setErrorMessage(null);
     };
 
@@ -92,13 +97,21 @@ export default function FinishPaymentClientSide({
         const selectedItems = items.filter((i) => i.selected);
 
         if (selectedItems.length === 0) {
-            setErrorMessage('Selecione pelo menos um item para prosseguir com o pagamento.');
+            setErrorMessage(
+                'Selecione pelo menos um item para prosseguir com o pagamento.',
+            );
             return;
         }
 
         if (deliveryType === 'home') {
-            if (!address.street.trim() || !address.number.trim() || !address.referencePoint.trim()) {
-                setErrorMessage('Por favor, preencha todos os campos do endereço de entrega.');
+            if (
+                !address.street.trim() ||
+                !address.number.trim() ||
+                !address.referencePoint.trim()
+            ) {
+                setErrorMessage(
+                    'Por favor, preencha todos os campos do endereço de entrega.',
+                );
                 return;
             }
         }
@@ -125,7 +138,9 @@ export default function FinishPaymentClientSide({
 
     return (
         <section className={`${styles.general} flex_container between clear`}>
-            <div className={`${styles.change_options} flex_container column clear`}>
+            <div
+                className={`${styles.change_options} flex_container column clear`}
+            >
                 <RetTypeOption
                     deliveryType={deliveryType}
                     setDeliveryType={setDeliveryType}
@@ -144,23 +159,29 @@ export default function FinishPaymentClientSide({
 
             <div className={styles.prices_list}>
                 {deliveryType === 'home' && (
-                    <div className="flex_container column" style={{ marginBottom: '1.5rem', gap: '0.5rem' }}>
+                    <div
+                        className='flex_container column'
+                        style={{ marginBottom: '1.5rem', gap: '0.5rem' }}
+                    >
                         <h4>Endereço de Entrega</h4>
-                        <div className='flex_container' style={{ gap: '1vh', width: '100%' }}>
+                        <div
+                            className='flex_container'
+                            style={{ gap: '1vh', width: '100%' }}
+                        >
                             <input
                                 style={{ width: '75%' }}
-                                type="text"
-                                name="street"
-                                placeholder="Nome da Rua"
+                                type='text'
+                                name='street'
+                                placeholder='Nome da Rua'
                                 value={address.street}
                                 onChange={handleAddressChange}
                                 className={styles.input_field}
                             />
                             <input
                                 style={{ width: '25%' }}
-                                type="text"
-                                name="number"
-                                placeholder="Número"
+                                type='text'
+                                name='number'
+                                placeholder='Número'
                                 value={address.number}
                                 onChange={handleAddressChange}
                                 className={styles.input_field}
@@ -169,9 +190,9 @@ export default function FinishPaymentClientSide({
                         </div>
                         <input
                             style={{ width: '100%' }}
-                            type="text"
-                            name="referencePoint"
-                            placeholder="Ponto de Referência"
+                            type='text'
+                            name='referencePoint'
+                            placeholder='Ponto de Referência'
                             value={address.referencePoint}
                             onChange={handleAddressChange}
                             className={styles.input_field}
@@ -180,28 +201,39 @@ export default function FinishPaymentClientSide({
                 )}
 
                 <h3>Resumo do Pedido</h3>
-                <div className="flex_container between">
+                <div className='flex_container between'>
                     <span>Subtotal:</span>
                     <span>{formatCurrencyWithLeadingZero(subtotal)}</span>
                 </div>
-                <div className="flex_container between">
-                    <span>Entrega ({deliveryType === 'home' ? 'Em Casa' : 'Retirada'}):</span>
+                <div className='flex_container between'>
+                    <span>
+                        Entrega (
+                        {deliveryType === 'home' ? 'Em Casa' : 'Retirada'}):
+                    </span>
                     <span>{formatCurrencyWithLeadingZero(shippingFee)}</span>
                 </div>
                 <hr />
-                <div className="flex_container between">
+                <div className='flex_container between'>
                     <strong>Total:</strong>
                     <strong>{formatCurrencyWithLeadingZero(grandTotal)}</strong>
                 </div>
 
                 {errorMessage && (
-                    <p style={{ color: 'red', fontSize: '0.875rem', marginTop: '0.5rem', textAlign: 'justify', fontFamily: 'var(--font-inter)' }}>
+                    <p
+                        style={{
+                            color: 'red',
+                            fontSize: '0.875rem',
+                            marginTop: '0.5rem',
+                            textAlign: 'justify',
+                            fontFamily: 'var(--font-inter)',
+                        }}
+                    >
                         {errorMessage}
                     </p>
                 )}
 
                 <button
-                    className="simple_button"
+                    className='simple_button'
                     onClick={handlePayment}
                     style={{ marginTop: '1rem', width: '100%' }}
                 >
@@ -225,9 +257,9 @@ const CheckoutProductCard = ({
 
     return (
         <div className={`${styles.cart_product} flex_container between`}>
-            <div className="flex_container clear">
+            <div className='flex_container clear'>
                 <input
-                    type="checkbox"
+                    type='checkbox'
                     checked={selected}
                     onChange={onToggle}
                     style={{ marginRight: '1rem', cursor: 'pointer' }}
@@ -243,17 +275,25 @@ const CheckoutProductCard = ({
                             style={{ objectFit: 'cover' }}
                         />
                     ) : (
-                        <div style={{ width: '80px', height: '80px', background: '#ccc' }} />
+                        <div
+                            style={{
+                                width: '80px',
+                                height: '80px',
+                                background: '#ccc',
+                            }}
+                        />
                     )}
                 </div>
 
-                <div className={`${styles.display_info} flex_container column center clear`}>
+                <div
+                    className={`${styles.display_info} flex_container column center clear`}
+                >
                     <h4>{info ? info.productName : 'Carregando...'}</h4>
                     <p>Qtd: {cartItem.quantity}</p>
                 </div>
             </div>
 
-            <div className="flex_container column center">
+            <div className='flex_container column center'>
                 <p className={styles.price}>
                     <b>{formatCurrencyWithLeadingZero(totalPrice)}</b>
                 </p>
@@ -273,23 +313,17 @@ const RetTypeOption = ({
         <div className={`${styles.ret_options} flex_container column clear`}>
             <h4>Forma de entrega</h4>
 
-            <div className="flex_container">
+            <div className='flex_container'>
                 <div
                     className={`${styles.ind} ${
                         deliveryType === 'shop' ? styles.shop : ''
                     }`}
                 />
 
-                <button
-                    type="button"
-                    onClick={() => setDeliveryType('home')}
-                >
+                <button type='button' onClick={() => setDeliveryType('home')}>
                     Receba em Casa
                 </button>
-                <button
-                    type="button"
-                    onClick={() => setDeliveryType('shop')}
-                >
+                <button type='button' onClick={() => setDeliveryType('shop')}>
                     Retire na Loja
                 </button>
             </div>

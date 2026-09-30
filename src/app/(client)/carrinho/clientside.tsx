@@ -1,14 +1,13 @@
 'use client';
 
-import { CartData, getCartJwt, getProductInfo, updateCart } from '@/actions/commerce';
-import { Products } from '@/generated/prisma/client';
 import {
-    Dispatch,
-    SetStateAction,
-    useEffect,
-    useRef,
-    useState,
-} from 'react';
+    CartData,
+    getCartJwt,
+    getProductInfo,
+    updateCart,
+} from '@/actions/commerce';
+import { Products } from '@/generated/prisma/client';
+import { Dispatch, SetStateAction, useEffect, useRef, useState } from 'react';
 import styles from './cart.module.css';
 import Image from 'next/image';
 import mStyles from '@/components/MainPage/ProductsContainer/ProductsContainer.module.css';
@@ -104,8 +103,7 @@ export function CartList({ data }: { data: CartData[] }) {
             ))}
 
             <p className={styles.total_price}>
-                Valor total:{' '}
-                <b>{formatCurrencyWithLeadingZero(total)}</b>
+                Valor total: <b>{formatCurrencyWithLeadingZero(total)}</b>
             </p>
         </>
     );
@@ -120,17 +118,13 @@ const Product = ({
     product?: Products;
     setState: Dispatch<SetStateAction<CartData[]>>;
 }) => {
-    const details = product?.details as
-        | { marca: string | null }
-        | undefined;
+    const details = product?.details as { marca: string | null } | undefined;
 
     const maxStock = product?.estoque ?? Infinity;
     const isMaxReached = data.quantity >= maxStock;
     const isMinReached = data.quantity <= 1;
 
-    const price = product
-        ? (product.prices as Prices).price
-        : 0;
+    const price = product ? (product.prices as Prices).price : 0;
 
     const totalPrice = price * data.quantity;
 
@@ -163,19 +157,13 @@ const Product = ({
                     className={`${styles.display_info} flex_container column between clear`}
                 >
                     <div>
-                        <h4>
-                            {product
-                                ? product.productName
-                                : 'Carregando'}
-                        </h4>
+                        <h4>{product ? product.productName : 'Carregando'}</h4>
 
                         {product && (
                             <p className={styles.details}>
                                 - Marca: {details?.marca ?? 'Não informado'}
-                                <br />
-                                - Em estoque: {product.estoque}
-                                <br />
-                                - Código: {product.code}
+                                <br />- Em estoque: {product.estoque}
+                                <br />- Código: {product.code}
                                 <br />
                             </p>
                         )}
@@ -185,17 +173,13 @@ const Product = ({
                         <>
                             <p className={styles.price}>
                                 Preço Unitário:{' '}
-                                <b>
-                                    {formatCurrencyWithLeadingZero(price)}
-                                </b>
+                                <b>{formatCurrencyWithLeadingZero(price)}</b>
                             </p>
 
                             <p className={styles.price}>
                                 Preço Total:{' '}
                                 <b>
-                                    {formatCurrencyWithLeadingZero(
-                                        totalPrice,
-                                    )}
+                                    {formatCurrencyWithLeadingZero(totalPrice)}
                                 </b>
                             </p>
                         </>
@@ -209,22 +193,20 @@ const Product = ({
                 >
                     <button
                         style={{ marginRight: '1vh' }}
-                        className="simple_button"
+                        className='simple_button'
                         onClick={() => {
                             setState((prev) =>
-                                prev.filter(
-                                    (item) => item.id !== data.id,
-                                ),
+                                prev.filter((item) => item.id !== data.id),
                             );
                         }}
                     >
                         <Image
                             style={{ filter: 'invert(100%)' }}
-                            src="/images/icons/trash.png"
+                            src='/images/icons/trash.png'
                             width={24}
                             height={24}
-                            alt="Remover item do carrinho"
-                            title="Remover item do carrinho"
+                            alt='Remover item do carrinho'
+                            title='Remover item do carrinho'
                         />
                     </button>
                 </div>
@@ -233,7 +215,7 @@ const Product = ({
                     className={`${styles.quantity_controller} flex_container column`}
                 >
                     <button
-                        className="simple_button flex_container"
+                        className='simple_button flex_container'
                         disabled={isMaxReached || !product}
                         onClick={() => {
                             setState((prev) =>
@@ -242,8 +224,7 @@ const Product = ({
                                         return item;
                                     }
 
-                                    const nextQuantity =
-                                        item.quantity + 1;
+                                    const nextQuantity = item.quantity + 1;
 
                                     return {
                                         ...item,
@@ -262,7 +243,7 @@ const Product = ({
                     <p>{data.quantity}</p>
 
                     <button
-                        className="simple_button flex_container"
+                        className='simple_button flex_container'
                         disabled={isMinReached}
                         onClick={() => {
                             setState((prev) =>
@@ -271,15 +252,12 @@ const Product = ({
                                         return item;
                                     }
 
-                                    const nextQuantity =
-                                        item.quantity - 1;
+                                    const nextQuantity = item.quantity - 1;
 
                                     return {
                                         ...item,
                                         quantity:
-                                            nextQuantity < 1
-                                                ? 1
-                                                : nextQuantity,
+                                            nextQuantity < 1 ? 1 : nextQuantity,
                                     };
                                 }),
                             );
@@ -293,27 +271,30 @@ const Product = ({
     );
 };
 
-export function FinishButton () {
-    const router = useRouter()
-    const { addToast } = useToasts()
+export function FinishButton() {
+    const router = useRouter();
+    const { addToast } = useToasts();
 
     return (
-        <a href='/finalizarpagamento' onClick={async (e) => {
-            e.preventDefault()
+        <a
+            href='/finalizarpagamento'
+            onClick={async (e) => {
+                e.preventDefault();
 
-            const cartjwt = await getCartJwt()
-            if (!cartjwt.success) {
-                if (cartjwt.status === 400) {
-                    addToast({ text: 'Carrinho vazio!', type: 'err' })
+                const cartjwt = await getCartJwt();
+                if (!cartjwt.success) {
+                    if (cartjwt.status === 400) {
+                        addToast({ text: 'Carrinho vazio!', type: 'err' });
+                    }
+
+                    router.refresh();
+                    return;
                 }
 
-                router.refresh()
-                return
-            }
-
-            router.push(`/finalizarpagamento?cart=${cartjwt.data?.token}`)
-        }}>
+                router.push(`/finalizarpagamento?cart=${cartjwt.data?.token}`);
+            }}
+        >
             <button className='simple_button'>Finalizar pagamento</button>
         </a>
-    )
+    );
 }

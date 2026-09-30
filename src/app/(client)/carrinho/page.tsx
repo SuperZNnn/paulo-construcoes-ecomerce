@@ -71,7 +71,7 @@ export default async function () {
             </section>
 
             <div className={`${styles.finish_payment} flex_container`}>
-                <FinishButton/>
+                <FinishButton />
             </div>
         </section>
     );

@@ -422,14 +422,10 @@ export async function getCartJwt() {
             return {
                 status: 400,
                 success: false,
-            }
+            };
         }
 
-        const token = jwt.sign(
-            { cart },
-            jwtSecret,
-            { expiresIn: '1h' }
-        );
+        const token = jwt.sign({ cart }, jwtSecret, { expiresIn: '1h' });
 
         return {
             success: true,

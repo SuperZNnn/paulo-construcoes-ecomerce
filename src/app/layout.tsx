@@ -15,7 +15,7 @@ const interFont = Inter({
     subsets: ['latin'],
 });
 
-const description = 'AAAAAAAAAAA'
+const description = 'AAAAAAAAAAA';
 
 export const metadata: Metadata = {
     metadataBase: new URL(process.env.NEXT_PUBLIC_APP_URL!),
@@ -27,10 +27,8 @@ export const metadata: Metadata = {
         title: 'Paulo Construções',
         url: process.env.NEXT_PUBLIC_APP_URL!,
         description,
-        images: [
-            
-        ]
-    }
+        images: [],
+    },
 };
 
 export default function RootLayout({ children }: LayoutProps<'/'>) {
