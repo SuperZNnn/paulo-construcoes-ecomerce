@@ -3,7 +3,6 @@ import Menu from '../Menu';
 import styles from './Header.module.css';
 import Link from 'next/link';
 import { cookies } from 'next/headers';
-import { redirect } from 'next/navigation';
 import { verifyToken } from '@/lib/tokens';
 import { prisma } from '@/lib/prisma';
 import { DestroySessionComp } from '../Client/session';
@@ -31,9 +30,9 @@ export default function MainHeader() {
                 <article className={`${styles.contact}`}>
                     <h3>Fale conosco</h3>
                     <p>
-                        (00) 00000-0000
+                        (81) 99258-8252
                         <br />
-                        Rua, AAAAAAAAAAAAAAAA, 24
+                        Praça Prof. José Mendes, 54
                     </p>
                     <p></p>
                 </article>

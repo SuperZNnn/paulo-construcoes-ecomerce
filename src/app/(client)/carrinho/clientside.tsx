@@ -137,7 +137,7 @@ const Product = ({
                 <div className={`${styles.image_container} flex_container`}>
                     {product ? (
                         <Image
-                            src={product.image}
+                            src={product.image ?? '/images/default_product.png'}
                             width={128}
                             height={128}
                             alt={`Foto do produto ${product.productName}`}

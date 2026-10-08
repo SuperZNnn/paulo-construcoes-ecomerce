@@ -3,6 +3,7 @@ import { Inter, Sansation } from 'next/font/google';
 import './globals.css';
 import NextTopLoader from 'nextjs-toploader';
 import { ToastsCtxProvider } from '@/hooks/useToasts/useToasts';
+import { DeleteExpired } from '@/actions/auth';
 
 const sansationFont = Sansation({
     variable: '--font-sansation',
@@ -32,20 +33,22 @@ export const metadata: Metadata = {
                 url: '/images/web_thumb.jpg',
                 width: 512,
                 height: 512,
-            }
+            },
         ],
         locale: 'pt_BR',
-        type: 'website'
+        type: 'website',
     },
     twitter: {
         card: 'summary_large_image',
         title: 'Paulo Construções',
         description,
-        images: ['/images/web_thumb.jpg']
-    }
+        images: ['/images/web_thumb.jpg'],
+    },
 };
 
-export default function RootLayout({ children }: LayoutProps<'/'>) {
+export default async function RootLayout({ children }: LayoutProps<'/'>) {
+    await DeleteExpired()
+
     return (
         <html
             lang='pt-BR'

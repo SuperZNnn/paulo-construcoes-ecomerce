@@ -6,6 +6,7 @@ import { cookies } from 'next/headers';
 import jwt from 'jsonwebtoken';
 import { verifyToken } from '@/lib/tokens';
 import { randomUUID } from 'crypto';
+import { getSignedImage } from '@/components/MainPage/ProductsContainer';
 
 export type CartData = { productId: string; quantity: number; id: string };
 
@@ -360,7 +361,7 @@ export async function getProductInfo(id: string) {
         status: 200,
         success: true,
 
-        data: findProduct,
+        data: { ...findProduct, image: await getSignedImage(findProduct.image) },
     };
 }
 

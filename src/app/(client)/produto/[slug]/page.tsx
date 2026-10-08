@@ -1,7 +1,7 @@
 import { prisma } from '@/lib/prisma';
 import { redirect } from 'next/navigation';
 import styles from './productpage.module.css';
-import { CategorieMap } from '@/components/MainPage/ProductsContainer';
+import { CategorieMap, getSignedImage } from '@/components/MainPage/ProductsContainer';
 import Link from 'next/link';
 import Image from 'next/image';
 import ShareButton from '@/components/ProductPage/share';
@@ -20,6 +20,8 @@ export default async function ProductPage({
         where: { slug },
     });
     if (!product) redirect('/');
+
+    const signedImage = await getSignedImage(product.image)
 
     const details = product.details as { marca: string | null };
     const prices = product.prices as Prices;
@@ -42,7 +44,7 @@ export default async function ProductPage({
             <div className={`${styles.product_container} flex_container clear`}>
                 <div className={`${styles.image_container}`}>
                     <Image
-                        src={product.image}
+                        src={signedImage ?? '/images/default_product.png'}
                         width={360}
                         height={360}
                         alt={`Produto ${product.productName}`}
