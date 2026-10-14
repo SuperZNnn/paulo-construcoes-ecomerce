@@ -7,34 +7,32 @@ import jwt from 'jsonwebtoken';
 import { verifyToken } from '@/lib/tokens';
 import { randomUUID } from 'crypto';
 import { getSignedImage } from '@/components/MainPage/ProductsContainer';
+import { getProductImageKey, QueryBarCode } from '@/lib/lojabd';
+import { Products } from '@/generated/prisma/client';
 
 export type CartData = { productId: string; quantity: number; id: string };
 
 export async function verifyQuant(productId: string) {
     try {
-        const findProduct = await prisma.products.findUnique({
-            where: {
-                id: productId,
-            },
-        });
-        if (!findProduct)
-            return {
-                success: false,
-                status: 404,
-            };
+        const prodFind = await QueryBarCode({ key: productId })
+        if (prodFind.data.produtos.length === 0) return {
+            status: 404,
+            success: false,
+        }
 
         return {
             success: true,
             status: 200,
             data: {
-                quantity: findProduct.estoque,
+                quantity: prodFind.data.produtos[0].qtddisponivel,
             },
         };
-    } catch {
+    }
+    catch {
         return {
             status: 500,
-            success: false,
-        };
+            success: false
+        }
     }
 }
 
@@ -348,20 +346,34 @@ export async function updateCart(newCart: CartData[]) {
 }
 
 export async function getProductInfo(id: string) {
-    const findProduct = await prisma.products.findUnique({
-        where: { id },
-    });
-    if (!findProduct)
+    const findProduct = await QueryBarCode({ key: id })
+    if (findProduct.data.produtos.length === 0)
         return {
             status: 404,
             success: false,
         };
 
+    const prod = findProduct.data.produtos[0]
+
+    const data: Products = {
+        id: `${prod.codbarra}`,
+        productName: prod.descricao,
+        slug: '',
+        estoque: prod.qtddisponivel,
+        prices: { price: prod.valorminimo, promo: prod.valor },
+        image: await getProductImageKey(prod.descricao),
+        code: prod.codbarra,
+        type: 'abracadeiras',
+        sells: 0,
+        details: { marca: prod.fabricante },
+        needsRestock: false
+    }
+
     return {
         status: 200,
         success: true,
 
-        data: { ...findProduct, image: await getSignedImage(findProduct.image) },
+        data,
     };
 }
 

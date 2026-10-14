@@ -17,6 +17,7 @@ yarn.lock
 # next.js
 /.next/
 /out/
+src/app/api/mapear
 
 # production
 /build

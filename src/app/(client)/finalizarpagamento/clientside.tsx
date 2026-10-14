@@ -206,10 +206,9 @@ export default function FinishPaymentClientSide({
                     <span>{formatCurrencyWithLeadingZero(subtotal)}</span>
                 </div>
                 <div className='flex_container between'>
-                    <span>
-                        Entrega (
-                        {deliveryType === 'home' ? 'Em Casa' : 'Retirada'}):
-                    </span>
+                    {deliveryType === 'home' && <span>
+                        Entrega (estimativa):
+                    </span>}
                     <span>{formatCurrencyWithLeadingZero(shippingFee)}</span>
                 </div>
                 <hr />
@@ -268,7 +267,7 @@ const CheckoutProductCard = ({
                 <div className={`${styles.image_container} flex_container`}>
                     {info ? (
                         <Image
-                            src={info.image}
+                            src={info.image??'/images/default_product.png'}
                             width={80}
                             height={80}
                             alt={`Foto do produto ${info.productName}`}

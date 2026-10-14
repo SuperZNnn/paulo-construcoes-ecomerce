@@ -7,6 +7,10 @@ datasource db {
   provider = "postgresql"
 }
 
+model Config {
+  secret    String @id
+  lojaToken String
+}
 model Products {
   id            String      @id @default(cuid())
   productName   String
@@ -26,6 +30,16 @@ enum productType {
   encanamento
   eletrica
   tintas
+  abracadeiras
+  ferro
+}
+
+model ProductImageRule {
+  id        String   @id @default(cuid())
+  pattern   String   @unique
+  imageKey  String   
+  priority  Int      @default(0)
+  createdAt DateTime @default(now())
 }
 
 model User {

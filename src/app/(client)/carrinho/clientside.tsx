@@ -7,22 +7,26 @@ import {
     updateCart,
 } from '@/actions/commerce';
 import { Products } from '@/generated/prisma/client';
-import { Dispatch, SetStateAction, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import styles from './cart.module.css';
 import Image from 'next/image';
 import mStyles from '@/components/MainPage/ProductsContainer/ProductsContainer.module.css';
 import { Prices } from '@/types/product';
 import { formatCurrencyWithLeadingZero } from '@/utils/conveters';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { useRouter } from 'nextjs-toploader/app';
 import { useToasts } from '@/hooks/useToasts/useToasts';
 
 export function CartList({ data }: { data: CartData[] }) {
     const [dataState, setDataState] = useState<CartData[]>(data);
     const [products, setProducts] = useState<Record<string, Products>>({});
 
-    const isFirstRender = useRef(true);
+    const isUserAction = useRef(false);
     const router = useRouter();
+
+    useEffect(() => {
+        setDataState(data);
+    }, [data]);
 
     useEffect(() => {
         const fetchProducts = async () => {
@@ -52,34 +56,38 @@ export function CartList({ data }: { data: CartData[] }) {
                     if (item) {
                         acc[item.id] = item.product;
                     }
-
                     return acc;
                 },
                 {},
             );
 
-            setProducts((prev) => ({
-                ...prev,
-                ...newProducts,
-            }));
+            if (Object.keys(newProducts).length > 0) {
+                setProducts((prev) => ({
+                    ...prev,
+                    ...newProducts,
+                }));
+            }
         };
 
         fetchProducts();
-    }, [dataState, products]);
+    }, [dataState]);
 
     useEffect(() => {
-        if (isFirstRender.current) {
-            isFirstRender.current = false;
-            return;
-        }
+        if (!isUserAction.current) return;
 
         const timer = setTimeout(async () => {
             await updateCart(dataState);
+            isUserAction.current = false;
             router.refresh();
         }, 500);
 
         return () => clearTimeout(timer);
     }, [dataState, router]);
+
+    const handleStateChange = (updater: (prev: CartData[]) => CartData[]) => {
+        isUserAction.current = true;
+        setDataState(updater);
+    };
 
     const total = dataState.reduce((acc, item) => {
         const product = products[item.productId];
@@ -98,7 +106,7 @@ export function CartList({ data }: { data: CartData[] }) {
                     data={item}
                     product={products[item.productId]}
                     key={item.id}
-                    setState={setDataState}
+                    setCartState={handleStateChange}
                 />
             ))}
 
@@ -112,27 +120,28 @@ export function CartList({ data }: { data: CartData[] }) {
 const Product = ({
     data,
     product,
-    setState,
+    setCartState,
 }: {
     data: CartData;
     product?: Products;
-    setState: Dispatch<SetStateAction<CartData[]>>;
+    setCartState: (updater: (prev: CartData[]) => CartData[]) => void;
 }) => {
-    const details = product?.details as { marca: string | null } | undefined;
+    const details = product?.details as
+        | { marca: string | null; description: string | null }
+        | undefined;
 
     const maxStock = product?.estoque ?? Infinity;
     const isMaxReached = data.quantity >= maxStock;
     const isMinReached = data.quantity <= 1;
 
     const price = product ? (product.prices as Prices).price : 0;
-
     const totalPrice = price * data.quantity;
 
     return (
         <div className={`${styles.cart_product} flex_container between`}>
             <Link
                 className={`${styles.product_info} flex_container clear`}
-                href={product ? `/produto/${product.slug}` : '#'}
+                href={product ? `/produto/${product.id}` : '#'}
             >
                 <div className={`${styles.image_container} flex_container`}>
                     {product ? (
@@ -162,8 +171,8 @@ const Product = ({
                         {product && (
                             <p className={styles.details}>
                                 - Marca: {details?.marca ?? 'Não informado'}
-                                <br />- Em estoque: {product.estoque}
-                                <br />- Código: {product.code}
+                                <br />Em estoque: {product.estoque}
+                                <br />Código: {product.code}
                                 <br />
                             </p>
                         )}
@@ -195,7 +204,7 @@ const Product = ({
                         style={{ marginRight: '1vh' }}
                         className='simple_button'
                         onClick={() => {
-                            setState((prev) =>
+                            setCartState((prev) =>
                                 prev.filter((item) => item.id !== data.id),
                             );
                         }}
@@ -218,7 +227,7 @@ const Product = ({
                         className='simple_button flex_container'
                         disabled={isMaxReached || !product}
                         onClick={() => {
-                            setState((prev) =>
+                            setCartState((prev) =>
                                 prev.map((item) => {
                                     if (item.id !== data.id) {
                                         return item;
@@ -246,7 +255,7 @@ const Product = ({
                         className='simple_button flex_container'
                         disabled={isMinReached}
                         onClick={() => {
-                            setState((prev) =>
+                            setCartState((prev) =>
                                 prev.map((item) => {
                                     if (item.id !== data.id) {
                                         return item;

@@ -47,7 +47,7 @@ export const metadata: Metadata = {
 };
 
 export default async function RootLayout({ children }: LayoutProps<'/'>) {
-    await DeleteExpired()
+    await DeleteExpired();
 
     return (
         <html

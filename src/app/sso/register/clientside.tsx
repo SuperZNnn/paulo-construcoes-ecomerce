@@ -7,8 +7,9 @@ import { yupResolver } from '@hookform/resolvers/yup';
 import { useCallback, useState } from 'react';
 import Link from 'next/link';
 import { RegisterWaitUser } from '@/actions/auth';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useSearchParams } from 'next/navigation';
 import { useToasts } from '@/hooks/useToasts/useToasts';
+import { useRouter } from 'nextjs-toploader/app';
 
 export function RegisterForm() {
     const [seePassword, setSeePassword] = useState<boolean>(false);

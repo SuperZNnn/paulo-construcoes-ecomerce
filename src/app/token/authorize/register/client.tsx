@@ -1,9 +1,9 @@
 'use client';
 
 import { setFinishRegisterCookie } from '@/lib/tokens';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import Image from 'next/image';
+import { useRouter } from 'nextjs-toploader/app';
 
 export default function AuthoClient({ token }: { token: string }) {
     const router = useRouter();

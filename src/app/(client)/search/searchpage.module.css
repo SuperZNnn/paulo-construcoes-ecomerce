@@ -1,0 +1,34 @@
+.list_container {
+    flex-wrap: wrap;
+    gap: 1vh;
+    margin-top: 1vh;
+
+    .product {
+        padding: 1vh;
+        width: calc(50% - 1vh);
+        background-color: var(--black-fs3);
+        gap: 1vh;
+        transition: 0.2s;
+        cursor: pointer;
+
+        @media (max-width: 720px) {
+            width: 100%;
+        }
+
+        &:hover {
+            transform: scale(1.01);
+        }
+
+        p {
+            font-family: var(--font-inter);
+            color: var(--black);
+
+            &:not(.tt) {
+                font-size: 0.8rem;
+            }
+        }
+        .tt {
+            font-family: var(--font-sansation);
+        }
+    }
+}

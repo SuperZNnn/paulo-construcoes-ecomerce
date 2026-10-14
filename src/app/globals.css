@@ -41,12 +41,12 @@ a {
 
     &:not(.clear_full) {
         width: 100%;
-        height: 100vh;
+        min-height: 100vh;
     }
 }
 .normal_main {
     width: 100%;
-    height: 100vh;
+    min-height: 100vh;
 }
 
 .normal_main,

@@ -3,7 +3,7 @@ import { prisma } from '@/lib/prisma';
 import { redirect } from 'next/navigation';
 import jwt from 'jsonwebtoken';
 import ResetPClient from './client';
-import bcrypt from 'bcrypt'
+import bcrypt from 'bcrypt';
 
 export default async function ({
     searchParams,
@@ -24,8 +24,8 @@ export default async function ({
     });
     if (!findToken) redirect('/sso/auth');
 
-    const hashToken = (findToken.data as any).token
-    const validate = bcrypt.compare(token, hashToken)
+    const hashToken = (findToken.data as any).token;
+    const validate = bcrypt.compare(token, hashToken);
     if (!validate) redirect('/');
 
     const jwtToken = jwt.sign(

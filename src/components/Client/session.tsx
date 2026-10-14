@@ -1,7 +1,7 @@
 'use client';
 
 import { DestroySession } from '@/actions/auth';
-import { useRouter } from 'next/navigation';
+import { useRouter } from 'nextjs-toploader/app';
 import { useEffect } from 'react';
 
 export function DestroySessionComp() {

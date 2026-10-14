@@ -11,21 +11,33 @@ import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 
 type Categorie = 'bestseller' | 'ferramentas' | 'encanamento';
 
-export const getSignedImage = async (image: string|null) => {
+export const getSignedImage = async (image: string | null, noPref?: boolean) => {
+    if (noPref && image) {
+        const signedImage = await getSignedUrl(
+            s3,
+            new GetObjectCommand({
+                Bucket: process.env.AWS_BUCKET_NAME!,
+                Key: image,
+            }),
+        );
+
+        return signedImage;
+    }
+    
     if (image?.startsWith('AWS__')) {
         const signedImage = await getSignedUrl(
             s3,
             new GetObjectCommand({
                 Bucket: process.env.AWS_BUCKET_NAME!,
-                Key: image.replace('AWS__', '')
-            })
+                Key: image.replace('AWS__', ''),
+            }),
         );
 
-        return signedImage
+        return signedImage;
     }
 
-    return null
-}
+    return null;
+};
 
 export const CategorieMap = {
     bestseller: { title: 'OS MAIS VENDIDOS', to: '/bestsellers' },
@@ -89,17 +101,17 @@ const FullComponent = async ({ categorie }: { categorie: Categorie }) => {
     });
 
     const mappedProducts = await Promise.all(
-        products.map(async item => {
+        products.map(async (item) => {
             if (!item.image) return item;
 
             if (item.image.startsWith('AWS__')) {
-                const signedImage = await getSignedImage(item.image)
+                const signedImage = await getSignedImage(item.image);
 
                 return { ...item, image: signedImage };
             }
 
             return item;
-        })
+        }),
     );
 
     return (
@@ -108,7 +120,6 @@ const FullComponent = async ({ categorie }: { categorie: Categorie }) => {
         >
             <header>
                 <h4>{CategorieMap[categorie].title}</h4>
-                <a href={CategorieMap[categorie].to}>Ver mais</a>
             </header>
 
             <section
