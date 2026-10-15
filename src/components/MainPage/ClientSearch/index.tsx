@@ -12,6 +12,7 @@ const abrev: Record<string, string> = {
     cabeca: 'cabec',
     parafuso: 'paraf',
     abracador: 'abrac',
+    abracadeira: 'abrac',
 };
 
 export default function ClientSearch() {
