@@ -5,7 +5,7 @@ import { useForm } from 'react-hook-form';
 import * as Yup from 'yup';
 import styles from '../login/sso.module.css';
 import { useToasts } from '@/hooks/useToasts/useToasts';
-import { useRouter } from 'next/navigation';
+import { useRouter } from 'nextjs-toploader/app';
 import { useState } from 'react';
 import { CancelResetPass, ResetPassword } from '@/actions/resetpassword';
 

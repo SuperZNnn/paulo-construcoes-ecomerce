@@ -1,5 +1,5 @@
-import Loading from "@/components/loading";
+import Loading from '@/components/loading';
 
 export default function () {
-    return (<Loading/>)
+    return <Loading />;
 }

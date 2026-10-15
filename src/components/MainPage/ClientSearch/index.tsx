@@ -1,24 +1,52 @@
 'use client';
 
 import styles from './Search.module.css';
-import { usePathname, useRouter } from 'next/navigation';
+import { useRef } from 'react';
+import { useRouter } from 'nextjs-toploader/app';
+
+const abrev: Record<string, string> = {
+    plastico: 'plast',
+    regulador: 'regul',
+    mangueira: 'mang',
+    adaptador: 'adapt',
+    cabeca: 'cabec',
+    parafuso: 'paraf',
+    abracador: 'abrac',
+};
 
 export default function ClientSearch() {
     const router = useRouter();
-    const pathname = usePathname();
+    const inputRef = useRef<HTMLInputElement>(null);
+
+    const handleSearch = () => {
+        const rawValue = inputRef.current?.value || '';
+        if (!rawValue.trim()) return;
+
+        const normalized = rawValue
+            .toLowerCase()
+            .normalize('NFD')
+            .replace(/[\u0300-\u036f]/g, '')
+            .replace(/ç/g, 'c');
+
+        const words = normalized.split(/\s+/);
+        const processedWords = words.map((word) => abrev[word] || word);
+        const finalQuery = processedWords.join(' ');
+
+        router.push(`/search?query=${encodeURIComponent(finalQuery)}`);
+    };
 
     return (
         <div className={`${styles.input_container} flex_container`}>
-            <input placeholder='Buscar' className={styles.input} />
-
-            <button
-                title='Pesquisar'
-                onClick={() => {
-                    router.push(
-                        `${process.env.NEXT_PUBLIC_APP_URL}${pathname}?search=${document.querySelector<HTMLInputElement>(`.${styles.input}`)!.value}`,
-                    );
+            <input
+                ref={inputRef}
+                placeholder='Buscar'
+                className={styles.input}
+                onKeyDown={(e) => {
+                    if (e.key === 'Enter') handleSearch();
                 }}
-            >
+            />
+
+            <button title='Pesquisar' onClick={handleSearch}>
                 <img
                     src={'/images/icons/search.png'}
                     width={20}

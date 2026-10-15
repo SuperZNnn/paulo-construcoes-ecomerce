@@ -52,7 +52,17 @@ export async function DeleteExpired() {
         prisma.tokenManager.deleteMany({
             where: {
                 createdAt: { lt: new Date(Date.now() - 10 * 60 * 1000) },
-                type: 'resetpassword',
+                type: {
+                    in: ['resetpassword', 'resetpasswordfunc'],
+                },
+            },
+        }),
+        prisma.tokenManager.deleteMany({
+            where: {
+                createdAt: { lt: new Date(Date.now() - 15 * 60 * 1000) },
+                type: {
+                    in: ['finishfunc', 'pendingemail'],
+                },
             },
         }),
     ]);
@@ -279,8 +289,8 @@ export async function FinishRegister({
                 success: false,
                 status: 409,
                 data: {
-                    code: 'USERNAME_ALREADY_EXISTS',
-                    message: 'Username ou E-mail já está em uso',
+                    code: 'EMAIL_ALREADY_EXISTS',
+                    message: 'E-mail já está em uso',
                 },
             };
         }

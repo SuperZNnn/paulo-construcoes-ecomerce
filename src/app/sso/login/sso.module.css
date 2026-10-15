@@ -1,5 +1,5 @@
 .main {
-    background-color: var(--white);
+    background: linear-gradient(0deg, var(--white) 0%, var(--black-fs3) 100%);
 
     .logo_area,
     .form {

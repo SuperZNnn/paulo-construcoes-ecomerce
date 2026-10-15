@@ -6,7 +6,7 @@ import Loading from '@/components/loading';
 
 export default function Login({ fgPassword }: { fgPassword?: boolean }) {
     return (
-        <Suspense fallback={<Loading/>}>
+        <Suspense fallback={<Loading />}>
             <main className={`${styles.main} normal_main`}>
                 <section
                     className={`${styles.logo_area} flex_container column`}

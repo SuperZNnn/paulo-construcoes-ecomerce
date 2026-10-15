@@ -1,10 +1,9 @@
 'use client';
 
 import { setResetPasswordCookie } from '@/lib/tokens';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import styles from '@/app/sso/auth/authstyles.module.css';
-import Image from 'next/image';
+import { useRouter } from 'nextjs-toploader/app';
 
 export default function ResetPClient({ token }: { token: string }) {
     const router = useRouter();

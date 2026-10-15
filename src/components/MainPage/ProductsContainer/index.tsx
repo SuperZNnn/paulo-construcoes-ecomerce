@@ -6,14 +6,54 @@ import { Prices } from '@/types/product';
 import { formatCurrencyWithLeadingZero } from '@/utils/conveters';
 import { Suspense } from 'react';
 import Link from 'next/link';
+import { GetObjectCommand, S3Client } from '@aws-sdk/client-s3';
+import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 
 type Categorie = 'bestseller' | 'ferramentas' | 'encanamento';
+
+export const getSignedImage = async (image: string | null, noPref?: boolean) => {
+    if (noPref && image) {
+        const signedImage = await getSignedUrl(
+            s3,
+            new GetObjectCommand({
+                Bucket: process.env.AWS_BUCKET_NAME!,
+                Key: image,
+            }),
+        );
+
+        return signedImage;
+    }
+    
+    if (image?.startsWith('AWS__')) {
+        const signedImage = await getSignedUrl(
+            s3,
+            new GetObjectCommand({
+                Bucket: process.env.AWS_BUCKET_NAME!,
+                Key: image.replace('AWS__', ''),
+            }),
+        );
+
+        return signedImage;
+    }
+
+    return null;
+};
 
 export const CategorieMap = {
     bestseller: { title: 'OS MAIS VENDIDOS', to: '/bestsellers' },
     ferramentas: { title: 'Ferramentas', to: '/categoria/ferramentas' },
     encanamento: { title: 'Encanamento', to: '/categoria/encanamento' },
+    eletrica: { title: 'Eletrica', to: '/categoria/eletrica' },
+    tintas: { title: 'Tintas', to: '/categoria/tintas' },
 };
+
+const s3 = new S3Client({
+    region: process.env.AWS_REGION!,
+    credentials: {
+        accessKeyId: process.env.AWS_ACCESS_KEY_ID!,
+        secretAccessKey: process.env.AWS_SECRET_ACCESS_KEY!,
+    },
+});
 
 export default async function ProductsContainer({
     categorie,
@@ -60,13 +100,26 @@ const FullComponent = async ({ categorie }: { categorie: Categorie }) => {
         where,
     });
 
+    const mappedProducts = await Promise.all(
+        products.map(async (item) => {
+            if (!item.image) return item;
+
+            if (item.image.startsWith('AWS__')) {
+                const signedImage = await getSignedImage(item.image);
+
+                return { ...item, image: signedImage };
+            }
+
+            return item;
+        }),
+    );
+
     return (
         <article
             className={`${styles.container} ${categorie === 'bestseller' ? styles.bestseller : ''}`}
         >
             <header>
                 <h4>{CategorieMap[categorie].title}</h4>
-                <a href={CategorieMap[categorie].to}>Ver mais</a>
             </header>
 
             <section
@@ -74,7 +127,7 @@ const FullComponent = async ({ categorie }: { categorie: Categorie }) => {
                 className={styles.gridContainer}
             >
                 <div className={styles.scroller}>
-                    {products.map((item) => (
+                    {mappedProducts.map((item) => (
                         <Product data={item} key={item.id} />
                     ))}
                 </div>
@@ -101,7 +154,7 @@ export const Product = ({
                         className={`${styles.product} flex_container between column clear`}
                     >
                         <Image
-                            src={data.image}
+                            src={data.image ?? '/images/default_product.png'}
                             width={128}
                             height={128}
                             alt={`Produto ${data.productName}`}

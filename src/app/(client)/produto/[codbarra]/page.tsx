@@ -1,28 +1,41 @@
-import { prisma } from '@/lib/prisma';
 import { redirect } from 'next/navigation';
 import styles from './productpage.module.css';
-import { CategorieMap } from '@/components/MainPage/ProductsContainer';
 import Link from 'next/link';
 import Image from 'next/image';
 import ShareButton from '@/components/ProductPage/share';
 import { formatCurrencyWithLeadingZero } from '@/utils/conveters';
-import { Prices } from '@/types/product';
 import CheckoutActions from './client';
+import { getProductImageKey, QueryBarCode } from '@/lib/lojabd';
+import { Products } from '@/generated/prisma/client';
 
 export default async function ProductPage({
     params,
 }: {
-    params: Promise<{ slug: string }>;
+    params: Promise<{ codbarra: string }>;
 }) {
-    const { slug } = await params;
+    const { codbarra } = await params;
 
-    const product = await prisma.products.findUnique({
-        where: { slug },
-    });
-    if (!product) redirect('/');
+    const prodFind = await QueryBarCode({ key: codbarra })
+    if (prodFind.data.produtos.length === 0) redirect('/')
 
-    const details = product.details as { marca: string | null };
-    const prices = product.prices as Prices;
+    const prod = prodFind.data.produtos[0] as any
+
+    const product: Products = {
+        id: `${prod.codbarra}`,
+        productName: prod.descricao,
+        slug: '',
+        estoque: prod.qtddisponivel,
+        prices: { price: prod.valorminimo, promo: prod.valor },
+        image: await getProductImageKey(prod.descricao),
+        code: prod.codbarra,
+        type: 'abracadeiras',
+        sells: 0,
+        details: { marca: prod.fabricante },
+        needsRestock: false
+    }
+
+    const prices = product.prices as { promo: number; price: number }
+    const details = product.details as { marca: string }
 
     return (
         <section className={`flex_container`}>
@@ -31,23 +44,20 @@ export default async function ProductPage({
                     <Link href={`/`}>
                         <span>Paulo Construções</span>
                     </Link>{' '}
-                    »{' '}
-                    <Link href={`/categoria/${product.type}`}>
-                        <span>{CategorieMap[product.type].title}</span>
-                    </Link>{' '}
                     » <span>{product.productName}</span>
                 </p>
             </nav>
 
             <div className={`${styles.product_container} flex_container clear`}>
-                <div className={`${styles.image_container}`}>
+                <div className={`${styles.image_container} flex_container column clear`}>
                     <Image
-                        src={product.image}
+                        src={product.image ?? '/images/default_product.png'}
                         width={360}
                         height={360}
                         alt={`Produto ${product.productName}`}
                         style={{ objectFit: 'cover' }}
                     />
+                    <p>Imagem Ilustrativa</p>
                 </div>
 
                 <div className={`${styles.info_container}`}>
@@ -73,7 +83,6 @@ export default async function ProductPage({
 
                     <div className={styles.details}>
                         <p>Código: {product.code}</p>
-                        <p>Categoria: {CategorieMap[product.type].title}</p>
                         {details.marca && (
                             <p>Marca: {details.marca.toUpperCase()}</p>
                         )}

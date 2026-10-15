@@ -4,12 +4,13 @@ import { FinishRegister, CancelRegister } from '@/actions/auth';
 import { gender } from '@/generated/prisma/enums';
 import { useToasts } from '@/hooks/useToasts/useToasts';
 import { yupResolver } from '@hookform/resolvers/yup';
-import { useRouter, useSearchParams } from 'next/navigation';
-import { useRef, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
+import { useState } from 'react';
 import styles from '../login/sso.module.css';
 import { useForm } from 'react-hook-form';
 import * as Yup from 'yup';
 import { isValidCpf } from '@/utils/validators';
+import { useRouter } from 'nextjs-toploader/app';
 
 export function FinishForm() {
     const schema = Yup.object({

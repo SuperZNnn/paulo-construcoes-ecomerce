@@ -7,22 +7,39 @@ datasource db {
   provider = "postgresql"
 }
 
+model Config {
+  secret    String @id
+  lojaToken String
+}
 model Products {
-  id          String @id @default(cuid())
-  productName String
-  slug        String @unique
-  estoque     Int
-  prices      Json
-  image       String
-  code        String
-  details     Json
-  type        productType
+  id            String      @id @default(cuid())
+  productName   String
+  slug          String      @unique
+  estoque       Int
+  prices        Json
+  image         String?
+  code          String      @unique
+  details       Json
+  type          productType
+  needsRestock  Boolean     @default(false)
 
-  sells       Int
+  sells         Int
 }
 enum productType {
   ferramentas
   encanamento
+  eletrica
+  tintas
+  abracadeiras
+  ferro
+}
+
+model ProductImageRule {
+  id        String   @id @default(cuid())
+  pattern   String   @unique
+  imageKey  String   
+  priority  Int      @default(0)
+  createdAt DateTime @default(now())
 }
 
 model User {
@@ -68,6 +85,9 @@ model TokenManager {
 }
 enum TokenType {
   resetpassword
+  resetpasswordfunc
+  finishfunc
+  pendingemail
 }
 
 model ClientCart {
@@ -78,4 +98,59 @@ model ClientCart {
 
   userEmail String
   user      User   @relation("Cart", fields: [userEmail], references: [email])
+}
+
+model Funcionario {
+  id                String          @id @default(cuid())
+  name              String
+  login             String          @unique
+  email             String?         @unique
+  password          String          
+  type              FuncionarioType @default(FUNCIONARIO)
+  permissoes        FuncionarioPermissao[]
+  logs              Logs[]
+  enabledTwoFA      Boolean         @default(false)
+  tempTwoFA         String?
+  TwoFAToken        String?
+  recoveryCodes     Json?
+
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+}
+enum FuncionarioType {
+  MASTER
+  FUNCIONARIO
+}
+
+model Permissao {
+  id             String                 @id @default(cuid())
+  chave          String                 @unique
+  descricao      String?
+  funcionarios   FuncionarioPermissao[]
+  permissaoGroup PermissaoGroup
+}
+enum PermissaoGroup {
+  produtos
+  pedidos
+  funcionarios
+}
+
+model FuncionarioPermissao {
+  funcionarioId String
+  permissaoId   String
+
+  funcionario Funcionario @relation(fields: [funcionarioId], references: [id], onDelete: Cascade)
+  permissao   Permissao   @relation(fields: [permissaoId], references: [id], onDelete: Cascade)
+
+  @@id([funcionarioId, permissaoId])
+}
+
+model Logs {
+  id            String      @id @default(cuid())
+
+  executerEmail String
+  executer      Funcionario @relation(fields: [executerEmail], references: [email], onDelete: Cascade)
+
+  description   String
+  createdAt     DateTime    @default(now())
 }

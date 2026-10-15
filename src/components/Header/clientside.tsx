@@ -2,7 +2,7 @@
 
 import { DestroySession } from '@/actions/auth';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { useRouter } from 'nextjs-toploader/app';
 import { useState } from 'react';
 
 export default function NavClientSide({ user }: { user: boolean }) {

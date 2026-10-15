@@ -34,6 +34,13 @@
         background-color: var(--white-hs5);
         padding: 2vh;
         border-radius: 1vh;
+        height: calc(4vh + 360px);
+
+        p{
+            font-family: var(--font-inter);
+            font-size: .8rem;
+            position: absolute;
+        }
 
         @media (max-width: 950px) {
             width: 30vh;

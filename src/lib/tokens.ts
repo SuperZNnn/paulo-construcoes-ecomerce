@@ -80,7 +80,7 @@ export async function setSessionToken({ email }: { email: string }) {
         httpOnly: true,
         secure: process.env.NODE_ENV === 'production',
         path: '/',
-        maxAge: 60 * 60 * 4,
+        expires: new Date('9999-12-31T23:59:59.999Z'),
     });
 
     cookieStore.delete('cart');
@@ -101,7 +101,7 @@ export async function validateSession() {
         return false;
     }
 
-    const jwtUser = verifyJwt.data as { email: string; username: string };
+    const jwtUser = verifyJwt.data as { email: string };
     const findUser = await prisma.user.findUnique({
         where: { email: jwtUser.email },
     });
