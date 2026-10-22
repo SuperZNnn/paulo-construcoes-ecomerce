@@ -37,8 +37,6 @@ export default function CheckoutActions({ product }: { product: Products }) {
                 return;
             }
 
-            console.log(response);
-
             addToast({ text: 'Erro ao adicionar ao carrinho!', type: 'err' });
             return;
         } else if (response.success) {

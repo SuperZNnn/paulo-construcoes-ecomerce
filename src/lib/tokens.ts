@@ -80,7 +80,7 @@ export async function setSessionToken({ email }: { email: string }) {
         httpOnly: true,
         secure: process.env.NODE_ENV === 'production',
         path: '/',
-        expires: new Date('9999-12-31T23:59:59.999Z'),
+        maxAge: 4 * 60 * 60,
     });
 
     cookieStore.delete('cart');

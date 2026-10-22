@@ -57,6 +57,16 @@
     border-radius: 0.5vh;
     overflow: hidden;
     width: 45vh;
+    max-height: 80vh;
+    overflow: auto;
+
+    &.larger {
+        width: 70vh;
+
+        @media (max-width: 700px) {
+            width: 45vh;
+        }
+    }
 
     header {
         background-color: var(--blue);

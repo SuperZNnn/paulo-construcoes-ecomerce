@@ -4,11 +4,13 @@ import { redirect } from 'next/navigation';
 import styles from './finishpayment.module.css';
 import ShareButton from '@/components/ProductPage/share';
 import FinishPaymentClientSide from './clientside';
+import { cookies } from 'next/headers';
+import { prisma } from '@/lib/prisma';
 
 export default async function ({
     searchParams,
 }: {
-    searchParams: Promise<{ cart?: string; shared: string }>;
+    searchParams: Promise<{ cart?: string; shared?: string }>;
 }) {
     const { cart, shared } = await searchParams;
     if (!cart) redirect('/carrinho');
@@ -17,6 +19,26 @@ export default async function ({
     if (!getCart.success) redirect('/carrinho');
 
     const cartData = (getCart.data as any).cart as CartData[];
+
+    const session = (await cookies()).get('session');
+    let user: { email: string; fullname: string; cpf: string } | undefined;
+
+    if (session) {
+        const verifySession = await verifyToken({ token: session.value! });
+
+        if (verifySession) {
+            const findUser = await prisma.user.findUnique({
+                where: { email: (verifySession.data as any).email },
+            });
+            if (findUser) {
+                user = {
+                    email: findUser.email,
+                    fullname: findUser.name,
+                    cpf: findUser.cpf,
+                };
+            }
+        }
+    }
 
     return (
         <section className={`${styles.section}`}>
@@ -41,7 +63,7 @@ export default async function ({
                     )}
                 </header>
 
-                <FinishPaymentClientSide products={cartData} />
+                <FinishPaymentClientSide products={cartData} userData={user} />
             </article>
         </section>
     );

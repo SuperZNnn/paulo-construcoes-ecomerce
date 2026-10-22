@@ -10,6 +10,8 @@ datasource db {
 model Config {
   secret    String @id
   lojaToken String
+
+  adminNotf Json?
 }
 model Products {
   id            String      @id @default(cuid())
@@ -114,8 +116,14 @@ model Funcionario {
   TwoFAToken        String?
   recoveryCodes     Json?
 
-  createdAt         DateTime @default(now())
-  updatedAt         DateTime @updatedAt
+  createdAt         DateTime        @default(now())
+  updatedAt         DateTime        @updatedAt
+
+  failedAttempts    Int             @default(0)
+  lockoutUntil      DateTime?
+
+  notActive         Boolean         @default(false)
+  notDate           DateTime?       @default(now())
 }
 enum FuncionarioType {
   MASTER
@@ -153,4 +161,28 @@ model Logs {
 
   description   String
   createdAt     DateTime    @default(now())
+}
+
+enum OrderStatus {
+  pending
+  pay_pending
+  paid
+  done
+  canceled
+}
+
+model Order {
+  id              String      @id @default(uuid())
+  status          OrderStatus @default(pending)
+  totalAmount     Float
+  totalAmountCard Float
+  customerName    String
+  customerEmail   String
+  customerCpf     String
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
+  address         Json?
+  cancelKey       String      @default(cuid())
+
+  items           Json        
 }

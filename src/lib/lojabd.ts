@@ -159,10 +159,7 @@ export async function getProductImageKey(
 
     // 2. Busca as regras ordenadas por maior prioridade e mais recentes primeiro
     const regras = await prisma.productImageRule.findMany({
-        orderBy: [
-            { priority: 'desc' },
-            { createdAt: 'desc' },
-        ],
+        orderBy: [{ priority: 'desc' }, { createdAt: 'desc' }],
     });
 
     for (const regra of regras) {
@@ -175,9 +172,11 @@ export async function getProductImageKey(
             if (patternOriginal.includes('*')) {
                 const regex = new RegExp(patternOriginal, 'i');
                 if (regex.test(descricaoLimpa)) {
-                    const signedUrl = await getSignedImage(`patterns/${regra.imageKey}`, true);
+                    const signedUrl = await getSignedImage(
+                        `patterns/${regra.imageKey}`,
+                        true,
+                    );
                     return signedUrl!;
-
                 }
             } else {
                 const palavras = patternUpper.split(/\s+/).filter(Boolean);
@@ -188,15 +187,20 @@ export async function getProductImageKey(
                 );
 
                 if (todasAsPalavrasPresentes) {
-                    const signedUrl = await getSignedImage(`patterns/${regra.imageKey}`, true);
+                    const signedUrl = await getSignedImage(
+                        `patterns/${regra.imageKey}`,
+                        true,
+                    );
                     return signedUrl!;
                 }
-
             }
         } catch (e) {
             // Fallback ultra-seguro caso ocorra qualquer erro
             if (descricaoLimpa.includes(patternUpper)) {
-                const signedUrl = await getSignedImage(`patterns/${regra.imageKey}`, true);
+                const signedUrl = await getSignedImage(
+                    `patterns/${regra.imageKey}`,
+                    true,
+                );
                 return signedUrl!;
             }
         }

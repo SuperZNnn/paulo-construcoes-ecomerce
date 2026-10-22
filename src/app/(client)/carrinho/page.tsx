@@ -4,7 +4,7 @@ import { prisma } from '@/lib/prisma';
 import { verifyToken } from '@/lib/tokens';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
-import Countdown, { Teste } from './countdown';
+import Countdown from './countdown';
 import styles from './cart.module.css';
 import { CartList, FinishButton } from './clientside';
 

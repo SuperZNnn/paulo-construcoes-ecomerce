@@ -81,6 +81,9 @@ a {
     &._100 {
         width: 100%;
     }
+    &._50 {
+        width: 50%;
+    }
 
     label {
         font-family: var(--font-inter);

@@ -11,7 +11,10 @@ import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 
 type Categorie = 'bestseller' | 'ferramentas' | 'encanamento';
 
-export const getSignedImage = async (image: string | null, noPref?: boolean) => {
+export const getSignedImage = async (
+    image: string | null,
+    noPref?: boolean,
+) => {
     if (noPref && image) {
         const signedImage = await getSignedUrl(
             s3,
@@ -23,7 +26,7 @@ export const getSignedImage = async (image: string | null, noPref?: boolean) => 
 
         return signedImage;
     }
-    
+
     if (image?.startsWith('AWS__')) {
         const signedImage = await getSignedUrl(
             s3,

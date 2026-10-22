@@ -14,11 +14,12 @@ export type CartData = { productId: string; quantity: number; id: string };
 
 export async function verifyQuant(productId: string) {
     try {
-        const prodFind = await QueryBarCode({ key: productId })
-        if (prodFind.data.produtos.length === 0) return {
-            status: 404,
-            success: false,
-        }
+        const prodFind = await QueryBarCode({ key: productId });
+        if (prodFind.data.produtos.length === 0)
+            return {
+                status: 404,
+                success: false,
+            };
 
         return {
             success: true,
@@ -27,12 +28,11 @@ export async function verifyQuant(productId: string) {
                 quantity: prodFind.data.produtos[0].qtddisponivel,
             },
         };
-    }
-    catch {
+    } catch {
         return {
             status: 500,
-            success: false
-        }
+            success: false,
+        };
     }
 }
 
@@ -346,14 +346,14 @@ export async function updateCart(newCart: CartData[]) {
 }
 
 export async function getProductInfo(id: string) {
-    const findProduct = await QueryBarCode({ key: id })
-    if (findProduct.data.produtos.length === 0)
+    const findProduct = await QueryBarCode({ key: id });
+    if (!findProduct.data || findProduct.data.produtos.length === 0)
         return {
             status: 404,
             success: false,
         };
 
-    const prod = findProduct.data.produtos[0]
+    const prod = findProduct.data.produtos[0];
 
     const data: Products = {
         id: `${prod.codbarra}`,
@@ -366,8 +366,8 @@ export async function getProductInfo(id: string) {
         type: 'abracadeiras',
         sells: 0,
         details: { marca: prod.fabricante },
-        needsRestock: false
-    }
+        needsRestock: false,
+    };
 
     return {
         status: 200,
@@ -455,4 +455,13 @@ export async function getCartJwt() {
             message: 'Erro interno ao gerar JWT do carrinho',
         };
     }
+}
+
+export async function deleteOrder(id: string) {
+    await prisma.order.update({
+        where: { id },
+        data: {
+            status: 'canceled'
+        }
+    });
 }

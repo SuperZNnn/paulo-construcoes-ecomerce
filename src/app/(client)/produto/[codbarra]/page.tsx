@@ -15,10 +15,10 @@ export default async function ProductPage({
 }) {
     const { codbarra } = await params;
 
-    const prodFind = await QueryBarCode({ key: codbarra })
-    if (prodFind.data.produtos.length === 0) redirect('/')
+    const prodFind = await QueryBarCode({ key: codbarra });
+    if (prodFind.data.produtos.length === 0) redirect('/');
 
-    const prod = prodFind.data.produtos[0] as any
+    const prod = prodFind.data.produtos[0] as any;
 
     const product: Products = {
         id: `${prod.codbarra}`,
@@ -31,11 +31,11 @@ export default async function ProductPage({
         type: 'abracadeiras',
         sells: 0,
         details: { marca: prod.fabricante },
-        needsRestock: false
-    }
+        needsRestock: false,
+    };
 
-    const prices = product.prices as { promo: number; price: number }
-    const details = product.details as { marca: string }
+    const prices = product.prices as { promo: number; price: number };
+    const details = product.details as { marca: string };
 
     return (
         <section className={`flex_container`}>
@@ -44,12 +44,14 @@ export default async function ProductPage({
                     <Link href={`/`}>
                         <span>Paulo Construções</span>
                     </Link>{' '}
-                    » <span>{product.productName}</span>
+                    » <span>{product.productName.replace(/\*$/, '')}</span>
                 </p>
             </nav>
 
             <div className={`${styles.product_container} flex_container clear`}>
-                <div className={`${styles.image_container} flex_container column clear`}>
+                <div
+                    className={`${styles.image_container} flex_container column clear`}
+                >
                     <Image
                         src={product.image ?? '/images/default_product.png'}
                         width={360}
@@ -61,13 +63,15 @@ export default async function ProductPage({
                 </div>
 
                 <div className={`${styles.info_container}`}>
-                    <h1>{product.productName}</h1>
+                    <h1>{product.productName.replace(/\*$/, '')}</h1>
 
                     <div className={`${styles.share} flex_container clear`}>
                         <ShareButton type='copy' />
                         <ShareButton
                             type='whatsapp'
-                            data={{ name: product.productName }}
+                            data={{
+                                name: product.productName.replace(/\*$/, ''),
+                            }}
                         />
                     </div>
 
@@ -89,38 +93,26 @@ export default async function ProductPage({
                     </div>
 
                     <div className={styles.price}>
-                        {prices.promo && (
-                            <>
+                        <>
+                            {prices.promo !== prices.price && (
                                 <p className={styles.ini}>
-                                    De:{' '}
+                                    Cartão:{' '}
                                     <span>
                                         {formatCurrencyWithLeadingZero(
                                             prices.promo,
                                         )}
                                     </span>
                                 </p>
-                                <p className={styles.actual}>
-                                    Por:{' '}
-                                    <span>
-                                        {formatCurrencyWithLeadingZero(
-                                            prices.price,
-                                        )}
-                                    </span>
-                                </p>
-                            </>
-                        )}
-                        {!prices.promo && (
-                            <>
-                                <p className={styles.actual}>
-                                    por:{' '}
-                                    <span>
-                                        {formatCurrencyWithLeadingZero(
-                                            prices.price,
-                                        )}
-                                    </span>
-                                </p>
-                            </>
-                        )}
+                            )}
+                            <p className={styles.actual}>
+                                A vista:{' '}
+                                <span>
+                                    {formatCurrencyWithLeadingZero(
+                                        prices.price,
+                                    )}
+                                </span>
+                            </p>
+                        </>
 
                         <CheckoutActions product={product} />
                     </div>

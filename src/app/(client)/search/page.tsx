@@ -19,6 +19,24 @@ export default async function SearchPage({
 
     if (products.length === 0) redirect('/');
 
+    const searchTerm = query.toLowerCase();
+
+    products.sort((a, b) => {
+        const descA = (a.descricao || '').toLowerCase();
+        const descB = (b.descricao || '').toLowerCase();
+
+        const startsA = descA.startsWith(searchTerm);
+        const startsB = descB.startsWith(searchTerm);
+
+        // Se 'a' começa e 'b' não, 'a' vem primeiro (-1)
+        if (startsA && !startsB) return -1;
+        // Se 'b' começa e 'a' não, 'b' vem primeiro (1)
+        if (!startsA && startsB) return 1;
+
+        // Se ambos começam ou ambos não começam, mantém a ordem original
+        return 0;
+    });
+
     return (
         <section>
             <ClientSearch />
@@ -34,7 +52,10 @@ export default async function SearchPage({
 
 const ProductResult = ({ data }: { data: any }) => {
     return (
-        <Link href={`/produto/${data.codbarra}`} className={`${styles.product} flex_container clear`}>
+        <Link
+            href={`/produto/${data.codbarra}`}
+            className={`${styles.product} flex_container clear`}
+        >
             <Suspense
                 fallback={
                     <Image

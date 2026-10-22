@@ -65,6 +65,15 @@ export async function DeleteExpired() {
                 },
             },
         }),
+        prisma.funcionario.updateMany({
+            where: {
+                notDate: { lt: new Date(Date.now() - 15 * 60 * 1000) },
+            },
+            data: {
+                notActive: false,
+                notDate: null,
+            }
+        }),
     ]);
 }
 

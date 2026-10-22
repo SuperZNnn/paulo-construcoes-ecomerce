@@ -1,9 +1,12 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
+import { sendEmail } from '@/lib/mailer';
+import { OrderStatus } from '@/utils/emailgenerator';
+import { SendPendingOrderNot } from '@/actions/notifications';
+import { revalidatePath } from 'next/cache';
 
 export async function POST(request: Request) {
     try {
-        // 1. Validação da Autenticação Basic
         const authHeader = request.headers.get('authorization');
         const credentials = `${process.env.PAGARME_WEBHOOK_USER}:${process.env.PAGARME_WEBHOOK_PASS}`;
         const expectedAuth = `Basic ${Buffer.from(credentials).toString('base64')}`;
@@ -20,14 +23,13 @@ export async function POST(request: Request) {
 
         console.log(`[Webhook Pagar.me] Evento recebido: ${type}`);
 
-        // 2. Extração do ID do Carrinho/Pedido local
-        const cartId =
-            data?.code || data?.metadata?.cart_id || data?.order?.code;
-        console.log(data);
+        // 2. Extração do ID do Pedido local (code que criamos com dbOrder.id)
+        const orderId =
+            data?.code || data?.metadata?.order_id || data?.order?.code;
 
-        if (!cartId) {
+        if (!orderId) {
             console.warn(
-                '⚠️ Evento recebido sem identificador de carrinho (code/metadata).',
+                '⚠️ Evento recebido sem identificador de pedido (code/metadata).',
             );
             return NextResponse.json({ received: true }, { status: 200 });
         }
@@ -38,24 +40,45 @@ export async function POST(request: Request) {
             case 'charge.paid': {
                 const pagarmeOrderId = data?.id || data?.order?.id;
                 console.log(
-                    `✅ Pagamento APROVADO para o carrinho: ${cartId} (Pagar.me Order: ${pagarmeOrderId})`,
+                    `✅ Pagamento APROVADO para o pedido: ${orderId} (Pagar.me Order: ${pagarmeOrderId})`,
                 );
 
-                // Atualizar status no banco de dados via Prisma
-                // Ajuste o nome do model e do campo de acordo com o seu schema.prisma
-                // await prisma.carrinho.update({
-                //   where: { id: cartId },
-                //   data: {
-                //     status: 'PAGO',
-                //     pagarmeOrderId: pagarmeOrderId,
-                //   },
-                // }).catch(async () => {
-                //   // Fallback caso seu model seja "Order" / "Pedido"
-                //   await prisma.pedido.update({
-                //     where: { id: cartId },
-                //     data: { status: 'PAGO' },
-                //   });
-                // });
+                const findOrder = await prisma.order.findUnique({
+                    where: { id: orderId },
+                });
+                if (!findOrder) {
+                    // Tratar devolução
+
+                    return;
+                }
+
+                await Promise.all([
+                    sendEmail({
+                        message: OrderStatus({
+                            diffTitle: 'PAGAMENTO CONFIRMADO!',
+                            diffMessage:
+                                'Seu pagamento foi confirmado! Seu pedido será confirmado em breve!: ',
+                            name: findOrder.customerName,
+                            token: findOrder.cancelKey,
+                            id: findOrder.id,
+                        }),
+                        title: 'Pagamento Confirmado!',
+                        to: findOrder.customerEmail,
+                    }),
+
+                    SendPendingOrderNot({
+                        orderId,
+                        message: `Pagamento Confirmado!`,
+                        body: `O pedido ${orderId} teve o pagamento confirmado!`
+                    })
+                ])
+
+                revalidatePath('/order/view')
+
+                await prisma.order.update({
+                    where: { id: orderId },
+                    data: { status: 'paid' },
+                });
 
                 break;
             }
@@ -67,18 +90,13 @@ export async function POST(request: Request) {
                     'Transação recusada pela adquirente';
 
                 console.log(
-                    `❌ Pagamento RECUSADO para o carrinho ${cartId}. Motivo: ${failureReason}`,
+                    `❌ Pagamento RECUSADO para o pedido ${orderId}. Motivo: ${failureReason}`,
                 );
 
-                // await prisma.carrinho.update({
-                //   where: { id: cartId },
-                //   data: { status: 'CANCELADO' },
-                // }).catch(async () => {
-                //   await prisma.pedido.update({
-                //     where: { id: cartId },
-                //     data: { status: 'CANCELADO' },
-                //   });
-                // });
+                await prisma.order.update({
+                    where: { id: orderId },
+                    data: { status: 'canceled' },
+                });
 
                 break;
             }
@@ -90,7 +108,6 @@ export async function POST(request: Request) {
         return NextResponse.json({ received: true }, { status: 200 });
     } catch (error: any) {
         console.error('❌ Erro no processamento do Webhook:', error);
-        // Retorna 200 mesmo em erro de banco para evitar retentativas infinitas do Pagar.me durante testes
         return NextResponse.json(
             { received: true, error: error.message },
             { status: 200 },
