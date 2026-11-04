@@ -3,7 +3,8 @@ import Link from 'next/link';
 import styles from './termos.module.css';
 
 export const metadata: Metadata = {
-    title: 'Termos de Serviço | Paulo Construções',
+    title: 'Termos de Serviço',
+    alternates: { canonical: '/termos' },
     description:
         'Termos de Serviço e Condições de Uso do e-commerce da Paulo Construções.',
 };

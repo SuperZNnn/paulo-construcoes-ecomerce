@@ -1,3 +1,4 @@
+import type { Metadata } from 'next';
 import { CartData } from '@/actions/commerce';
 import { verifyToken } from '@/lib/tokens';
 import { redirect } from 'next/navigation';
@@ -7,6 +8,12 @@ import FinishPaymentClientSide from './clientside';
 import { cookies } from 'next/headers';
 import { prisma } from '@/lib/prisma';
 import { getLojaAberta } from '@/lib/loja';
+
+// SEO: página privada, não deve aparecer no Google.
+export const metadata: Metadata = {
+    title: 'Finalizar pagamento',
+    robots: { index: false, follow: false },
+};
 
 export default async function ({
     searchParams,
