@@ -3,11 +3,13 @@
 import { gender, Prisma } from '@/generated/prisma/client';
 import { sendEmail } from '@/lib/mailer';
 import { prisma } from '@/lib/prisma';
-import { setSessionToken, verifyToken } from '@/lib/tokens';
+import { setSessionToken, signToken, verifyToken } from '@/lib/tokens';
 import { RegisterUserEmail } from '@/utils/emailgenerator';
 import bcrypt from 'bcrypt';
 import { cookies } from 'next/headers';
-import jwt from 'jsonwebtoken';
+import { rateLimit, rateLimitByIp } from '@/lib/ratelimit';
+import { isValidEmail } from '@/utils/security';
+import { isValidCpf } from '@/utils/validators';
 
 export async function getSession() {
     const token = (await cookies()).get('session');
@@ -21,7 +23,10 @@ export async function getSession() {
             },
         };
 
-    const decodeToken = await verifyToken({ token: token.value });
+    const decodeToken = await verifyToken({
+        token: token.value,
+        typ: 'session',
+    });
     if (!decodeToken.success) {
         return {
             success: false,
@@ -37,8 +42,9 @@ export async function getSession() {
         status: 200,
         success: true,
         data: decodeToken.data,
-
-        raw: token,
+        // SEGURANÇA: removido `raw: token`. Como getSession é uma server action,
+        // devolver o cookie aqui expunha o JWT de sessão ao JavaScript da
+        // página (anulando o httpOnly — um XSS poderia roubar a sessão).
     };
 }
 
@@ -65,6 +71,15 @@ export async function DeleteExpired() {
                 },
             },
         }),
+        prisma.funcionario.updateMany({
+            where: {
+                notDate: { lt: new Date(Date.now() - 15 * 60 * 1000) },
+            },
+            data: {
+                notActive: false,
+                notDate: null,
+            },
+        }),
     ]);
 }
 
@@ -80,6 +95,35 @@ export async function RegisterWaitUser({
     params?: string;
 }) {
     await DeleteExpired();
+
+    // SEGURANÇA: validação no servidor (antes só existia no formulário).
+    if (
+        !isValidEmail(email) ||
+        typeof name !== 'string' ||
+        name.trim().length < 2 ||
+        name.length > 100 ||
+        typeof password !== 'string' ||
+        password.length < 8 ||
+        password.length > 72
+    ) {
+        return {
+            status: 400,
+            success: false,
+            data: { code: 'INVALID_DATA', message: 'Dados inválidos.' },
+        };
+    }
+
+    // SEGURANÇA: limita cadastros por IP (evita spam de e-mails pela loja).
+    if (!(await rateLimitByIp('register', 5, 60 * 60 * 1000))) {
+        return {
+            status: 429,
+            success: false,
+            data: {
+                code: 'TOO_MANY_REQUESTS',
+                message: 'Muitas tentativas. Tente mais tarde.',
+            },
+        };
+    }
 
     try {
         const [findUser, findWait] = await Promise.all([
@@ -222,6 +266,19 @@ export async function FinishRegister({
         };
     }
 
+    // SEGURANÇA: valida CPF e gênero também no servidor.
+    if (
+        typeof cpf !== 'string' ||
+        !isValidCpf(cpf) ||
+        !['male', 'female', 'none'].includes(gender)
+    ) {
+        return {
+            success: false,
+            status: 400,
+            data: { code: 'INVALID_DATA', message: 'Dados inválidos' },
+        };
+    }
+
     const token = (await cookies()).get('toFinished');
     if (!token)
         return {
@@ -233,7 +290,10 @@ export async function FinishRegister({
             },
         };
 
-    const decodeToken = await verifyToken({ token: token.value });
+    const decodeToken = await verifyToken({
+        token: token.value,
+        typ: 'finishregister',
+    });
     if (!decodeToken.success) {
         return {
             success: false,
@@ -340,7 +400,10 @@ export async function CancelRegister({
         };
 
     if (!onlySession) {
-        const decodeToken = await verifyToken({ token: token.value });
+        const decodeToken = await verifyToken({
+            token: token.value,
+            typ: 'finishregister',
+        });
         if (!decodeToken.success) {
             return {
                 success: false,
@@ -393,6 +456,29 @@ export async function TryLogin({
             data: {
                 code: 'INVALID_SECRET',
                 message: 'Secret do jwt não está definida',
+            },
+        };
+
+    if (typeof email !== 'string' || typeof password !== 'string')
+        return {
+            success: false,
+            status: 400,
+            data: { code: 'INVALID_DATA', message: 'Dados inválidos' },
+        };
+
+    // SEGURANÇA: antes não havia limite de tentativas (força bruta de senha).
+    // 10 tentativas por e-mail e 30 por IP a cada 15 minutos.
+    const [byEmail, byIp] = await Promise.all([
+        rateLimit(`login:${email.toLowerCase()}`, 10, 15 * 60 * 1000),
+        rateLimitByIp('login', 30, 15 * 60 * 1000),
+    ]);
+    if (!byEmail || !byIp)
+        return {
+            success: false,
+            status: 429,
+            data: {
+                code: 'TOO_MANY_REQUESTS',
+                message: 'Muitas tentativas. Tente novamente mais tarde.',
             },
         };
 
@@ -458,17 +544,22 @@ export async function TryLogin({
         }
 
         if (findUser.enabledTwoFA) {
-            const jwtSession = jwt.sign({ email: findUser.email }, jwtSecret, {
-                expiresIn: '5m',
-            });
+            // SEGURANÇA: token do tipo '2fa' — não é mais aceito como sessão
+            // (antes bastava copiar o cookie 2fa_auth para "session").
+            const jwtSession = signToken(
+                { email: findUser.email },
+                '2fa',
+                '5m',
+            );
 
             (await cookies()).set({
                 name: '2fa_auth',
                 value: jwtSession,
                 httpOnly: true,
                 secure: process.env.NODE_ENV === 'production',
+                sameSite: 'lax',
                 path: '/',
-                maxAge: 60 * 60 * 4,
+                maxAge: 60 * 5,
             });
 
             return {

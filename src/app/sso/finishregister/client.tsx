@@ -11,6 +11,7 @@ import { useForm } from 'react-hook-form';
 import * as Yup from 'yup';
 import { isValidCpf } from '@/utils/validators';
 import { useRouter } from 'nextjs-toploader/app';
+import { safeRedirect } from '@/utils/security';
 
 export function FinishForm() {
     const schema = Yup.object({
@@ -48,7 +49,9 @@ export function FinishForm() {
     const router = useRouter();
     const searchParams = useSearchParams();
 
-    const redirect = searchParams.get('redirect');
+    // SEGURANÇA: só aceita redirecionar para caminhos internos (open redirect).
+    const rawRedirect = searchParams.get('redirect');
+    const redirect = rawRedirect ? safeRedirect(rawRedirect) : null;
 
     const [loading, setLoading] = useState<boolean>(false);
 

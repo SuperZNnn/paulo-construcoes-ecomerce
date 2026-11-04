@@ -1,0 +1,67 @@
+.terms {
+    max-width: 90vh;
+    margin: 0 auto;
+    padding: 2vh 1vh 4vh;
+    font-family: var(--font-inter);
+    color: var(--black);
+    line-height: 1.6;
+
+    header {
+        margin-bottom: 2vh;
+        padding-bottom: 1.5vh;
+        border-bottom: 2px solid var(--blue);
+    }
+
+    h1 {
+        font-family: var(--font-sansation);
+        color: var(--blue);
+        font-size: 1.6rem;
+        line-height: 1.2;
+    }
+
+    h2 {
+        font-family: var(--font-sansation);
+        color: var(--blue);
+        font-size: 1.15rem;
+        margin: 3vh 0 1vh;
+    }
+
+    h3 {
+        font-family: var(--font-sansation);
+        font-size: 1rem;
+        margin: 1.5vh 0 0.5vh;
+    }
+
+    p {
+        margin-bottom: 1vh;
+    }
+
+    ul {
+        padding-left: 2.5vh;
+        margin-bottom: 1vh;
+
+        li {
+            margin-bottom: 0.6vh;
+        }
+
+        ul {
+            margin-top: 0.6vh;
+            list-style: circle;
+        }
+    }
+
+    a {
+        color: var(--blue);
+        text-decoration: underline;
+    }
+}
+
+.updated {
+    font-size: 0.85rem;
+    opacity: 0.7;
+    margin-top: 0.5vh;
+}
+
+.back {
+    margin-top: 4vh;
+}

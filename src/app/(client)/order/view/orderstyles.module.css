@@ -1,0 +1,39 @@
+.order_status {
+    .bar {
+        width: 10vh;
+        height: 0.3vh;
+        background-color: var(--black);
+
+        &:not(.ok) {
+            opacity: 0.3;
+        }
+    }
+
+    .stage {
+        width: 15vh;
+        height: 10vh;
+        align-items: center;
+        &:not(.ok) {
+            opacity: 0.3;
+        }
+
+        img {
+            background-color: var(--white);
+            filter: invert(100%);
+            padding: 1vh;
+            border-radius: 50%;
+        }
+
+        p {
+            font-family: var(--font-inter);
+            text-align: center;
+            margin-top: 0.5vh;
+        }
+    }
+}
+
+.adminqrc {
+    position: absolute;
+    bottom: 9vh;
+    right: 1.5vh;
+}

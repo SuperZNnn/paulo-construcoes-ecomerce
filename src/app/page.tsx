@@ -2,6 +2,8 @@ import ClientSearch from '@/components/MainPage/ClientSearch';
 import styles from './page.module.css';
 import ProductsContainer from '@/components/MainPage/ProductsContainer';
 import MainHeader from '@/components/Header';
+import { HistoryContainer } from '@/components/MainPage/ProductsContainer/clientside';
+import Footer from '@/components/Footer';
 
 export default function MainPage() {
     return (
@@ -14,9 +16,11 @@ export default function MainPage() {
 
                     <div className={styles.product_roll}>
                         <ProductsContainer categorie='bestseller' />
-                        <ProductsContainer categorie='ferramentas' />
+                        <HistoryContainer />
                     </div>
                 </section>
+
+                <Footer />
             </div>
         </main>
     );

@@ -25,10 +25,6 @@ export function CartList({ data }: { data: CartData[] }) {
     const router = useRouter();
 
     useEffect(() => {
-        setDataState(data);
-    }, [data]);
-
-    useEffect(() => {
         const fetchProducts = async () => {
             const missingProducts = dataState.filter(
                 (item) => !products[item.productId],
@@ -40,8 +36,12 @@ export function CartList({ data }: { data: CartData[] }) {
                 missingProducts.map(async (item) => {
                     const response = await getProductInfo(item.productId);
 
-                    if (!response.success || !response.data) {
-                        return null;
+                    if (
+                        !response.success ||
+                        response.status === 404 ||
+                        !response.data
+                    ) {
+                        return { notFoundId: item.productId };
                     }
 
                     return {
@@ -51,11 +51,36 @@ export function CartList({ data }: { data: CartData[] }) {
                 }),
             );
 
-            const newProducts = results.reduce<Record<string, Products>>(
+            const notFoundIds = results
+                .filter(
+                    (res): res is { notFoundId: string } =>
+                        res !== null && 'notFoundId' in res,
+                )
+                .map((res) => res.notFoundId);
+
+            if (notFoundIds.length > 0) {
+                setDataState((prev) => {
+                    const updatedCart = prev.filter(
+                        (item) => !notFoundIds.includes(item.productId),
+                    );
+
+                    updateCart(updatedCart).then(() => {
+                        router.refresh();
+                    });
+
+                    return updatedCart;
+                });
+                return;
+            }
+
+            const validItems = results.filter(
+                (item): item is { id: string; product: Products } =>
+                    item !== null && 'id' in item,
+            );
+
+            const newProducts = validItems.reduce<Record<string, Products>>(
                 (acc, item) => {
-                    if (item) {
-                        acc[item.id] = item.product;
-                    }
+                    acc[item.id] = item.product;
                     return acc;
                 },
                 {},
@@ -127,8 +152,7 @@ const Product = ({
     setCartState: (updater: (prev: CartData[]) => CartData[]) => void;
 }) => {
     const details = product?.details as
-        | { marca: string | null; description: string | null }
-        | undefined;
+        { marca: string | null; description: string | null } | undefined;
 
     const maxStock = product?.estoque ?? Infinity;
     const isMaxReached = data.quantity >= maxStock;
@@ -171,8 +195,10 @@ const Product = ({
                         {product && (
                             <p className={styles.details}>
                                 - Marca: {details?.marca ?? 'Não informado'}
-                                <br />Em estoque: {product.estoque}
-                                <br />Código: {product.code}
+                                <br />
+                                Em estoque: {product.estoque}
+                                <br />
+                                Código: {product.code}
                                 <br />
                             </p>
                         )}

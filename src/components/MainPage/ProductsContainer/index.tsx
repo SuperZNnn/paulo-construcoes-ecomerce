@@ -1,17 +1,21 @@
 import { prisma } from '@/lib/prisma';
 import styles from './ProductsContainer.module.css';
 import Image from 'next/image';
-import { Prisma, Products } from '@/generated/prisma/client';
+import { Products } from '@/generated/prisma/client';
 import { Prices } from '@/types/product';
 import { formatCurrencyWithLeadingZero } from '@/utils/conveters';
 import { Suspense } from 'react';
 import Link from 'next/link';
 import { GetObjectCommand, S3Client } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
+import { getProductImageKey, QueryBarCode } from '@/lib/lojabd';
 
 type Categorie = 'bestseller' | 'ferramentas' | 'encanamento';
 
-export const getSignedImage = async (image: string | null, noPref?: boolean) => {
+export const getSignedImage = async (
+    image: string | null,
+    noPref?: boolean,
+) => {
     if (noPref && image) {
         const signedImage = await getSignedUrl(
             s3,
@@ -23,7 +27,7 @@ export const getSignedImage = async (image: string | null, noPref?: boolean) => 
 
         return signedImage;
     }
-    
+
     if (image?.startsWith('AWS__')) {
         const signedImage = await getSignedUrl(
             s3,
@@ -92,26 +96,55 @@ const LoadingComponent = ({ categorie }: { categorie: Categorie }) => {
 };
 
 const FullComponent = async ({ categorie }: { categorie: Categorie }) => {
-    const where: Prisma.ProductsWhereInput =
-        categorie !== 'bestseller' ? { type: categorie } : {};
-
-    const products = await prisma.products.findMany({
+    let products = await prisma.products.findMany({
         take: 6,
-        where,
+        where: { type: 'ferramentas' },
+        orderBy: {
+            sells: 'desc',
+        },
     });
 
+    let hasChanges = false;
+
+    for (const item of products) {
+        const barcodeResult = (await QueryBarCode({
+            key: item.code || item.id,
+        })) as { success: boolean; data: any };
+
+        // Integridade: antes, se a API interna caísse (erro/timeout), TODOS os
+        // produtos eram reclassificados no banco a cada renderização. Agora só
+        // altera quando a API respondeu com sucesso e o produto não existe.
+        if (
+            barcodeResult?.success &&
+            (!barcodeResult.data?.produtos ||
+                barcodeResult.data.produtos.length !== 1)
+        ) {
+            await prisma.products.update({
+                where: { id: item.id },
+                data: { type: 'encanamento' },
+            });
+
+            hasChanges = true;
+        }
+    }
+
+    if (hasChanges) {
+        products = await prisma.products.findMany({
+            take: 6,
+            where: { type: 'ferramentas' },
+            orderBy: {
+                sells: 'desc',
+            },
+        });
+    }
+
+    // Usa a mesma regra do resto da loja: imagem própria do produto
+    // (pelo código de barras) e, se não tiver, a imagem do pattern.
     const mappedProducts = await Promise.all(
-        products.map(async (item) => {
-            if (!item.image) return item;
-
-            if (item.image.startsWith('AWS__')) {
-                const signedImage = await getSignedImage(item.image);
-
-                return { ...item, image: signedImage };
-            }
-
-            return item;
-        }),
+        products.map(async (item) => ({
+            ...item,
+            image: await getProductImageKey(item.code, item.productName),
+        })),
     );
 
     return (
@@ -147,7 +180,7 @@ export const Product = ({
         <>
             {!suspense && data && (
                 <Link
-                    href={`/produto/${data.slug}`}
+                    href={`/produto/${data.code}`}
                     style={{ display: 'block', flexShrink: 0 }}
                 >
                     <article

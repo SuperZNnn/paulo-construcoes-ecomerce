@@ -153,6 +153,24 @@ export function RegisterForm() {
                     </button>
                 </Link>
             </div>
+
+            <p
+                style={{
+                    fontSize: '0.75rem',
+                    textAlign: 'center',
+                    fontFamily: 'var(--font-inter)',
+                }}
+            >
+                Ao criar uma conta, você concorda com nossos{' '}
+                <Link
+                    href='/termos'
+                    target='_blank'
+                    style={{ textDecoration: 'underline' }}
+                >
+                    Termos de Uso
+                </Link>
+                .
+            </p>
         </form>
     );
 }

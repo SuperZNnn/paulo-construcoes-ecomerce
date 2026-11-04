@@ -57,7 +57,12 @@ const LoadNav = async () => {
     let user;
 
     if (sessionToken) {
-        const result = await verifyToken({ token: sessionToken.value });
+        const result = await verifyToken({
+            token: sessionToken.value,
+            typ: 'session',
+        });
+        // SEGURANÇA: antes seguia mesmo com token inválido.
+        if (!result.success) return <DestroySessionComp />;
 
         const tokenData = result.data as { email: string };
 

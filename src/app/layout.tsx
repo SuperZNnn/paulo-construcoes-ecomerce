@@ -16,10 +16,12 @@ const interFont = Inter({
     subsets: ['latin'],
 });
 
-const description = 'AAAAAAAAAAA';
+const description = 'Paulo Construções | Sua loja de materiais de construção em Timbaúba - PE. Encontre tudo para sua obra ou reforma na Paulo Construções! Oferecemos os melhores preços em materiais do básico ao acabamento, ferramentas, tintas e utilidades. Visite nossa loja na Praça Prof. José Mendes, 54 - Timbaúba - PE ou faça seu pedido diretamente pelo aplicativo com entrega rápida e atendimento especializado.';
 
 export const metadata: Metadata = {
-    metadataBase: new URL(process.env.NEXT_PUBLIC_APP_URL??'http://localhost:3000'),
+    metadataBase: new URL(
+        process.env.NEXT_PUBLIC_APP_URL ?? 'http://localhost:3000',
+    ),
     title: 'Paulo Construções',
 
     icons: ['/images/logo.png'],

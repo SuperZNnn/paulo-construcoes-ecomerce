@@ -4,10 +4,16 @@ import QuantitySelector from '@/components/QuantitySelector';
 import styles from './productpage.module.css';
 import { Products } from '@/generated/prisma/client';
 import { useToasts } from '@/hooks/useToasts/useToasts';
-import { addProductToCart, verifyQuant } from '@/actions/commerce';
+import {
+    addProductToCart,
+    getCartJwtCC,
+    verifyQuant,
+} from '@/actions/commerce';
+import { useRouter } from 'nextjs-toploader/app';
 
 export default function CheckoutActions({ product }: { product: Products }) {
     const { addToast } = useToasts();
+    const router = useRouter();
 
     const addToCart = async () => {
         const quantity = await verifyQuant(product.id);
@@ -37,8 +43,6 @@ export default function CheckoutActions({ product }: { product: Products }) {
                 return;
             }
 
-            console.log(response);
-
             addToast({ text: 'Erro ao adicionar ao carrinho!', type: 'err' });
             return;
         } else if (response.success) {
@@ -60,6 +64,31 @@ export default function CheckoutActions({ product }: { product: Products }) {
                 style={{
                     position: 'relative',
                     top: '1vh',
+                }}
+
+                onClick={async (e) => {
+                    const button = e.currentTarget;
+
+                    button.disabled = true;
+                    const res = await getCartJwtCC({
+                        cart: [
+                            {
+                                id: crypto.randomUUID(),
+                                productId: product.id,
+                                quantity: Number(
+                                    document.querySelector<HTMLInputElement>(
+                                        '#quantity',
+                                    )!.value,
+                                ),
+                            },
+                        ],
+                    });
+                    if (res.success) {
+                        router.push(
+                            `/finalizarpagamento?cart=${res.data?.token}`,
+                        );
+                    }
+                    button.disabled = false;
                 }}
             >
                 Comprar

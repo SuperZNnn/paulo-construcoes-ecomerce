@@ -13,6 +13,7 @@ import ForgotPasswordModal from '@/components/ForgotPasswordModal';
 import Image from 'next/image';
 import { googleLogin } from '@/lib/firebase';
 import { ValidateFirebaseToken } from '@/actions/firebase';
+import { safeRedirect } from '@/utils/security';
 
 export function LoginForm({ fgPassword }: { fgPassword?: boolean }) {
     const [loading, setLoading] = useState<boolean>(false);
@@ -34,7 +35,10 @@ export function LoginForm({ fgPassword }: { fgPassword?: boolean }) {
     const searchParams = useSearchParams();
     const pathname = usePathname();
 
-    const redirect = searchParams.get('redirect');
+    // SEGURANÇA: ?redirect= só aceita caminhos internos (evita open redirect
+    // para sites de phishing, ex.: ?redirect=https://site-falso.com).
+    const rawRedirect = searchParams.get('redirect');
+    const redirect = rawRedirect ? safeRedirect(rawRedirect) : null;
 
     const onSubmit = useCallback(
         async (data: { email: string; password: string }) => {

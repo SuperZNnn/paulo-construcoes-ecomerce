@@ -1,10 +1,51 @@
-'use server';
+// SEGURANÇA: este arquivo era 'use server', o que transformava TODAS as funções
+// exportadas (inclusive setSessionToken({ email })) em endpoints públicos.
+// Agora é 'server-only': só pode ser importado por código do servidor.
+import 'server-only';
 
-import jwt from 'jsonwebtoken';
+import jwt, { SignOptions } from 'jsonwebtoken';
 import { cookies } from 'next/headers';
 import { prisma } from './prisma';
 
-export const verifyToken = async ({ token }: { token: string }) => {
+// SEGURANÇA: todo token agora carrega um "typ" (para que serve) e um "aud"
+// (de qual sistema é). Antes todos eram { email } assinados com o mesmo segredo,
+// então o cookie 2fa_auth servia como sessão (pulando o 2FA) e um token da loja
+// era aceito no Admin (que usa o MESMO JWT_SECRET).
+export type TokenType =
+    | 'session'
+    | '2fa'
+    | 'cart'
+    | 'finishregister'
+    | 'resetpass';
+
+const AUDIENCE = 'pc-loja';
+const ISSUER = 'pauloconstrucoes';
+
+export const SESSION_MAX_AGE = 4 * 60 * 60; // 4h, igual ao cookie
+
+export function signToken(
+    payload: Record<string, unknown>,
+    typ: TokenType,
+    expiresIn: SignOptions['expiresIn'],
+) {
+    const jwtSecret = process.env.JWT_SECRET;
+    if (!jwtSecret) throw new Error('JWT_SECRET não definida');
+
+    return jwt.sign({ ...payload, typ }, jwtSecret, {
+        algorithm: 'HS256',
+        audience: AUDIENCE,
+        issuer: ISSUER,
+        expiresIn,
+    });
+}
+
+export const verifyToken = async ({
+    token,
+    typ,
+}: {
+    token: string;
+    typ: TokenType;
+}) => {
     const jwtSecret = process.env.JWT_SECRET;
 
     if (!jwtSecret)
@@ -18,16 +59,31 @@ export const verifyToken = async ({ token }: { token: string }) => {
 
     let user;
     try {
-        user = jwt.verify(token, jwtSecret);
+        // SEGURANÇA: fixa o algoritmo e exige audience/issuer da loja.
+        user = jwt.verify(token, jwtSecret, {
+            algorithms: ['HS256'],
+            audience: AUDIENCE,
+            issuer: ISSUER,
+        }) as jwt.JwtPayload;
     } catch {
         return {
             success: false,
             data: {
-                code: 'INVALID_SECRET',
-                message: 'Secret do jwt não está definida',
+                code: 'INVALID_TOKEN',
+                message: 'Token inválido ou expirado',
             },
         };
     }
+
+    // SEGURANÇA: rejeita token de outro tipo (ex.: 2fa_auth usado como sessão).
+    if (user.typ !== typ)
+        return {
+            success: false,
+            data: {
+                code: 'INVALID_TOKEN',
+                message: 'Token inválido ou expirado',
+            },
+        };
 
     return { success: true, data: user };
 };
@@ -39,6 +95,7 @@ export async function setFinishRegisterCookie(token: string) {
         value: token,
         httpOnly: true,
         secure: process.env.NODE_ENV === 'production',
+        sameSite: 'lax',
         path: '/',
         maxAge: 60 * 10,
     });
@@ -52,6 +109,7 @@ export async function setResetPasswordCookie(token: string) {
         value: token,
         httpOnly: true,
         secure: process.env.NODE_ENV === 'production',
+        sameSite: 'lax',
         path: '/',
         maxAge: 60 * 10,
     });
@@ -73,14 +131,17 @@ export async function setSessionToken({ email }: { email: string }) {
 
     const cookieStore = await cookies();
 
-    const jwtSession = jwt.sign({ email }, jwtSecret);
+    // SEGURANÇA: o JWT de sessão não tinha expiração (valia para sempre,
+    // mesmo depois do cookie de 4h sumir). Agora expira junto com o cookie.
+    const jwtSession = signToken({ email }, 'session', SESSION_MAX_AGE);
     cookieStore.set({
         name: 'session',
         value: jwtSession,
         httpOnly: true,
         secure: process.env.NODE_ENV === 'production',
+        sameSite: 'lax',
         path: '/',
-        expires: new Date('9999-12-31T23:59:59.999Z'),
+        maxAge: SESSION_MAX_AGE,
     });
 
     cookieStore.delete('cart');
@@ -95,7 +156,10 @@ export async function validateSession() {
         return false;
     }
 
-    const verifyJwt = await verifyToken({ token: sessionCookie.value });
+    const verifyJwt = await verifyToken({
+        token: sessionCookie.value,
+        typ: 'session',
+    });
     if (!verifyJwt.success) {
         cookiesStore.delete('session');
         return false;

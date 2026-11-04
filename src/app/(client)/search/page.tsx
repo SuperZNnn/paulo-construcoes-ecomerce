@@ -5,6 +5,7 @@ import { redirect } from 'next/navigation';
 import styles from './searchpage.module.css';
 import Link from 'next/link';
 import { Suspense } from 'react';
+import { formatCurrencyWithLeadingZero } from '@/utils/conveters';
 
 export default async function SearchPage({
     searchParams,
@@ -18,6 +19,24 @@ export default async function SearchPage({
     const products = findProducts.data.produtos as any[];
 
     if (products.length === 0) redirect('/');
+
+    const searchTerm = query.toLowerCase();
+
+    products.sort((a, b) => {
+        const descA = (a.descricao || '').toLowerCase();
+        const descB = (b.descricao || '').toLowerCase();
+
+        const startsA = descA.startsWith(searchTerm);
+        const startsB = descB.startsWith(searchTerm);
+
+        // Se 'a' começa e 'b' não, 'a' vem primeiro (-1)
+        if (startsA && !startsB) return -1;
+        // Se 'b' começa e 'a' não, 'b' vem primeiro (1)
+        if (!startsA && startsB) return 1;
+
+        // Se ambos começam ou ambos não começam, mantém a ordem original
+        return 0;
+    });
 
     return (
         <section>
@@ -34,7 +53,10 @@ export default async function SearchPage({
 
 const ProductResult = ({ data }: { data: any }) => {
     return (
-        <Link href={`/produto/${data.codbarra}`} className={`${styles.product} flex_container clear`}>
+        <Link
+            href={`/produto/${data.codbarra}`}
+            className={`${styles.product} flex_container clear`}
+        >
             <Suspense
                 fallback={
                     <Image
@@ -45,19 +67,32 @@ const ProductResult = ({ data }: { data: any }) => {
                     />
                 }
             >
-                <ProductImageWrapper descricao={data.descricao} />
+                <ProductImageWrapper
+                    codbarra={data.codbarra}
+                    descricao={data.descricao}
+                />
             </Suspense>
 
             <div className={`${styles.info}`}>
                 <p className={styles.tt}>{data.descricao.replace(/\*$/, '')}</p>
                 <p>Código: {data.codbarra}</p>
+
+                <p style={{ fontSize: '1rem', fontWeight: 'bolder' }}>
+                    {formatCurrencyWithLeadingZero(data.valorminimo)}
+                </p>
             </div>
         </Link>
     );
 };
 
-async function ProductImageWrapper({ descricao }: { descricao: string }) {
-    const image = await getProductImageKey(descricao);
+async function ProductImageWrapper({
+    codbarra,
+    descricao,
+}: {
+    codbarra: string;
+    descricao: string;
+}) {
+    const image = await getProductImageKey(codbarra, descricao);
 
     return (
         <Image

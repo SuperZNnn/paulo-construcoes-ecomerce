@@ -1,14 +1,19 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import styles from './finishpayment.module.css';
-import { CartData, getProductInfo } from '@/actions/commerce';
+import { CartData, getProductInfo, updateCart } from '@/actions/commerce';
 import { Products } from '@/generated/prisma/client';
 import { Prices } from '@/types/product';
 import { formatCurrencyWithLeadingZero } from '@/utils/conveters';
 import Image from 'next/image';
+import { useSearchParams } from 'next/navigation';
+import { createOrder } from '@/actions/pagarme';
+import { useToasts } from '@/hooks/useToasts/useToasts';
+import { useRouter } from 'nextjs-toploader/app';
+import Link from 'next/link';
 
-type ProductWithDetails = {
+export type ProductWithDetails = {
     cartItem: CartData;
     info?: Products;
     selected: boolean;
@@ -22,9 +27,17 @@ type AddressData = {
 
 export default function FinishPaymentClientSide({
     products,
+    userData,
 }: {
     products: CartData[];
+    userData: { email: string; fullname: string; cpf: string } | undefined;
 }) {
+    const { addToast, setDone } = useToasts();
+    const router = useRouter();
+
+    const searchParams = useSearchParams();
+    const cartJwt = searchParams.get('cart');
+
     const [deliveryType, setDeliveryType] = useState<'home' | 'shop'>('home');
     const [items, setItems] = useState<ProductWithDetails[]>(() =>
         products.map((item) => ({
@@ -33,16 +46,31 @@ export default function FinishPaymentClientSide({
         })),
     );
 
+    const [loading, setLoading] = useState<boolean>(false);
+
     const [address, setAddress] = useState<AddressData>({
         street: '',
         number: '',
         referencePoint: '',
+    });
+    const [clientData, setClientData] = useState<{
+        name: string;
+        email: string;
+        cpf: string;
+        phone: string;
+    }>({
+        name: userData?.fullname ?? '',
+        email: userData?.email ?? '',
+        cpf: userData?.cpf ?? '',
+        phone: '',
     });
 
     const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
     useEffect(() => {
         const fetchMissingProducts = async () => {
+            const notFoundIds: string[] = [];
+
             const updatedItems = await Promise.all(
                 items.map(async (item) => {
                     if (item.info) return item;
@@ -50,14 +78,37 @@ export default function FinishPaymentClientSide({
                     const response = await getProductInfo(
                         item.cartItem.productId,
                     );
-                    if (response.success && response.data) {
-                        return { ...item, info: response.data };
+
+                    if (response.status === 404) {
+                        notFoundIds.push(item.cartItem.id);
+                        return null;
                     }
-                    return item;
+
+                    return { ...item, info: response.data };
                 }),
             );
 
-            setItems(updatedItems);
+            if (notFoundIds.length > 0) {
+                const filteredItems = updatedItems.filter(
+                    (item): item is ProductWithDetails =>
+                        item !== null &&
+                        !notFoundIds.includes(item.cartItem.id),
+                );
+
+                setItems(filteredItems);
+
+                const validCartData = filteredItems.map(
+                    (item) => item.cartItem,
+                );
+                await updateCart(validCartData);
+                return;
+            }
+
+            const validItems = updatedItems.filter(
+                (item): item is ProductWithDetails => item !== null,
+            );
+
+            setItems(validItems);
         };
 
         fetchMissingProducts();
@@ -73,14 +124,23 @@ export default function FinishPaymentClientSide({
         );
     };
 
-    const subtotal = items.reduce((acc, item) => {
-        if (!item.selected || !item.info) return acc;
-        const price = (item.info.prices as Prices).price;
-        return acc + price * item.cartItem.quantity;
-    }, 0);
+    const { subtotalPix, subtotalCard } = items.reduce(
+        (acc, item) => {
+            if (!item.selected || !item.info) return acc;
+            const prices = item.info.prices as Prices;
+
+            return {
+                subtotalPix:
+                    acc.subtotalPix + prices.price * item.cartItem.quantity,
+                subtotalCard:
+                    acc.subtotalCard +
+                    (prices.promo ?? 0) * item.cartItem.quantity,
+            };
+        },
+        { subtotalPix: 0, subtotalCard: 0 },
+    );
 
     const shippingFee = deliveryType === 'home' ? 5 : 0;
-    const grandTotal = subtotal + shippingFee;
 
     const handleAddressChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         const { name, value } = e.target;
@@ -91,7 +151,47 @@ export default function FinishPaymentClientSide({
         if (errorMessage) setErrorMessage(null);
     };
 
-    const handlePayment = () => {
+    const handlePhoneChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+        let value = event.target.value.replace(/\D/g, '');
+
+        if (value.length > 11) {
+            value = value.slice(0, 11);
+        }
+
+        if (value.length > 10) {
+            value = value.replace(/^(\d{2})(\d{5})(\d{4})/, '($1) $2-$3');
+        } else if (value.length > 6) {
+            value = value.replace(/^(\d{2})(\d{4})(\d{0,4})/, '($1) $2-$3');
+        } else if (value.length > 2) {
+            value = value.replace(/^(\d{2})(\d{0,5})/, '($1) $2');
+        } else if (value.length > 0) {
+            value = value.replace(/^(\d*)/, '($1');
+        }
+
+        setClientData((prev) => ({ ...prev, phone: value }));
+    };
+    const handleCpfChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+        let value = event.target.value.replace(/\D/g, '');
+
+        if (value.length > 11) {
+            value = value.slice(0, 11);
+        }
+
+        if (value.length > 9) {
+            value = value.replace(
+                /^(\d{3})(\d{3})(\d{3})(\d{0,2})/,
+                '$1.$2.$3-$4',
+            );
+        } else if (value.length > 6) {
+            value = value.replace(/^(\d{3})(\d{3})(\d{0,3})/, '$1.$2.$3');
+        } else if (value.length > 3) {
+            value = value.replace(/^(\d{3})(\d{0,3})/, '$1.$2');
+        }
+
+        setClientData((prev) => ({ ...prev, cpf: value }));
+    };
+
+    const handlePayment = async () => {
         setErrorMessage(null);
 
         const selectedItems = items.filter((i) => i.selected);
@@ -116,24 +216,54 @@ export default function FinishPaymentClientSide({
             }
         }
 
-        const checkoutPayload = {
-            deliveryType,
-            address: deliveryType === 'home' ? address : null,
-            items: selectedItems.map((item) => ({
-                cartItemId: item.cartItem.id,
-                productId: item.cartItem.productId,
-                quantity: item.cartItem.quantity,
-                unitPrice: item.info ? (item.info.prices as Prices).price : 0,
-                productName: item.info?.productName ?? '',
-            })),
-            summary: {
-                subtotal,
-                shippingFee,
-                grandTotal,
-            },
-        };
+        const cleanPhone = clientData.phone.replace(/\D/g, '');
 
-        console.log('Dados para pagamento:', checkoutPayload);
+        if (
+            cleanPhone.length !== 11 ||
+            clientData.cpf.length !== 14 ||
+            clientData.email.length === 0 ||
+            clientData.name.length === 0
+        ) {
+            addToast({ text: 'Dados inválidos!', type: 'err' });
+            return;
+        }
+
+        const phoneArea = cleanPhone.slice(0, 2);
+        const phoneNumber = cleanPhone.slice(2);
+
+        const toast = addToast({
+            text: 'Carregando credenciais!',
+            type: 'loading',
+        });
+        setLoading(true);
+
+        const response = await createOrder({
+            cartjwt: cartJwt!,
+            address,
+            customer: {
+                formatedPhone: clientData.phone,
+                phoneArea,
+                phoneNumber,
+                email: clientData.email,
+                name: clientData.name,
+                cpf: clientData.cpf,
+            },
+        });
+        setDone(toast!);
+        setLoading(false);
+
+        if (response.success) {
+            addToast({ text: 'Sucesso!', type: 'success' });
+            router.push(`/order/view?id=${response.data?.orderid}`);
+        } else {
+            addToast({
+                text:
+                    response.status === 423
+                        ? response.error!
+                        : 'Os produtos não estão disponíveis no momento!',
+                type: 'err',
+            });
+        }
     };
 
     return (
@@ -158,63 +288,135 @@ export default function FinishPaymentClientSide({
             </div>
 
             <div className={styles.prices_list}>
-                {deliveryType === 'home' && (
+                <div
+                    className='flex_container column'
+                    style={{ marginBottom: '1.5rem', gap: '0.5rem' }}
+                >
+                    <h4>Dados do Cliente</h4>
                     <div
-                        className='flex_container column'
-                        style={{ marginBottom: '1.5rem', gap: '0.5rem' }}
+                        className='flex_container'
+                        style={{ gap: '1vh', width: '100%' }}
                     >
-                        <h4>Endereço de Entrega</h4>
-                        <div
-                            className='flex_container'
-                            style={{ gap: '1vh', width: '100%' }}
-                        >
-                            <input
-                                style={{ width: '75%' }}
-                                type='text'
-                                name='street'
-                                placeholder='Nome da Rua'
-                                value={address.street}
-                                onChange={handleAddressChange}
-                                className={styles.input_field}
-                            />
-                            <input
-                                style={{ width: '25%' }}
-                                type='text'
-                                name='number'
-                                placeholder='Número'
-                                value={address.number}
-                                onChange={handleAddressChange}
-                                className={styles.input_field}
-                                inputMode='numeric'
-                            />
-                        </div>
                         <input
                             style={{ width: '100%' }}
                             type='text'
-                            name='referencePoint'
-                            placeholder='Ponto de Referência'
-                            value={address.referencePoint}
-                            onChange={handleAddressChange}
+                            name='fullname'
+                            placeholder='Nome completo'
+                            value={clientData.name}
+                            onChange={(e) => {
+                                setClientData((prev) => ({
+                                    ...prev,
+                                    name: e.target.value,
+                                }));
+                            }}
                             className={styles.input_field}
                         />
                     </div>
-                )}
+                    <div
+                        className='flex_container'
+                        style={{ gap: '1vh', width: '100%' }}
+                    >
+                        <input
+                            style={{ width: '100%' }}
+                            type='text'
+                            name='email'
+                            placeholder='E-mail'
+                            value={clientData.email}
+                            onChange={(e) => {
+                                setClientData((prev) => ({
+                                    ...prev,
+                                    email: e.target.value,
+                                }));
+                            }}
+                            className={styles.input_field}
+                        />
+                    </div>
+                    <div
+                        className='flex_container'
+                        style={{ gap: '1vh', width: '100%' }}
+                    >
+                        <input
+                            style={{ width: '50%' }}
+                            type='text'
+                            name='phone'
+                            inputMode='numeric'
+                            placeholder='(DD) NNNNN-NNNN'
+                            value={clientData.phone}
+                            onChange={handlePhoneChange}
+                            className={styles.input_field}
+                        />
+                        <input
+                            style={{ width: '50%' }}
+                            type='text'
+                            name='cpf'
+                            inputMode='numeric'
+                            placeholder='000.000.000-00'
+                            value={clientData.cpf}
+                            onChange={handleCpfChange}
+                            className={styles.input_field}
+                        />
+                    </div>
+
+                    {deliveryType === 'home' && (
+                        <>
+                            <h4>Endereço de Entrega</h4>
+                            <div
+                                className='flex_container'
+                                style={{ gap: '1vh', width: '100%' }}
+                            >
+                                <input
+                                    style={{ width: '75%' }}
+                                    type='text'
+                                    name='street'
+                                    placeholder='Nome da Rua'
+                                    value={address.street}
+                                    onChange={handleAddressChange}
+                                    className={styles.input_field}
+                                />
+                                <input
+                                    style={{ width: '25%' }}
+                                    type='text'
+                                    name='number'
+                                    placeholder='Número'
+                                    value={address.number}
+                                    onChange={handleAddressChange}
+                                    className={styles.input_field}
+                                    inputMode='numeric'
+                                />
+                            </div>
+                            <input
+                                style={{ width: '100%' }}
+                                type='text'
+                                name='referencePoint'
+                                placeholder='Ponto de Referência'
+                                value={address.referencePoint}
+                                onChange={handleAddressChange}
+                                className={styles.input_field}
+                            />
+                        </>
+                    )}
+                </div>
 
                 <h3>Resumo do Pedido</h3>
                 <div className='flex_container between'>
                     <span>Subtotal:</span>
-                    <span>{formatCurrencyWithLeadingZero(subtotal)}</span>
+                    <span>{formatCurrencyWithLeadingZero(subtotalPix)}</span>
                 </div>
-                <div className='flex_container between'>
-                    {deliveryType === 'home' && <span>
-                        Entrega (estimativa):
-                    </span>}
-                    <span>{formatCurrencyWithLeadingZero(shippingFee)}</span>
-                </div>
+                {deliveryType === 'home' && (
+                    <div className='flex_container between'>
+                        <span>Entrega (estimativa):</span>
+
+                        <span>
+                            {formatCurrencyWithLeadingZero(shippingFee)}
+                        </span>
+                    </div>
+                )}
                 <hr />
                 <div className='flex_container between'>
                     <strong>Total:</strong>
-                    <strong>{formatCurrencyWithLeadingZero(grandTotal)}</strong>
+                    <strong>
+                        {formatCurrencyWithLeadingZero(subtotalPix)}
+                    </strong>
                 </div>
 
                 {errorMessage && (
@@ -235,15 +437,35 @@ export default function FinishPaymentClientSide({
                     className='simple_button'
                     onClick={handlePayment}
                     style={{ marginTop: '1rem', width: '100%' }}
+                    disabled={loading}
                 >
-                    Pagar Agora
+                    Comprar
                 </button>
+
+                <p
+                    style={{
+                        fontSize: '0.75rem',
+                        marginTop: '0.5rem',
+                        textAlign: 'center',
+                        fontFamily: 'var(--font-inter)',
+                    }}
+                >
+                    Ao prosseguir com a compra, você concorda com nossos{' '}
+                    <Link
+                        href='/termos'
+                        target='_blank'
+                        style={{ textDecoration: 'underline' }}
+                    >
+                        Termos de Uso
+                    </Link>
+                    .
+                </p>
             </div>
         </section>
     );
 }
 
-const CheckoutProductCard = ({
+export const CheckoutProductCard = ({
     item,
     onToggle,
 }: {
@@ -267,7 +489,7 @@ const CheckoutProductCard = ({
                 <div className={`${styles.image_container} flex_container`}>
                     {info ? (
                         <Image
-                            src={info.image??'/images/default_product.png'}
+                            src={info.image ?? '/images/default_product.png'}
                             width={80}
                             height={80}
                             alt={`Foto do produto ${info.productName}`}

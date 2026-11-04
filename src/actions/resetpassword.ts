@@ -8,6 +8,8 @@ import { gerarStringUrlFriendly } from '@/utils/conveters';
 import { ResetPasswordEmail } from '@/utils/emailgenerator';
 import { cookies } from 'next/headers';
 import { setSessionToken, verifyToken } from '@/lib/tokens';
+import { rateLimit, rateLimitByIp } from '@/lib/ratelimit';
+import { isValidEmail } from '@/utils/security';
 
 export async function SendResetPassword({
     email,
@@ -17,6 +19,15 @@ export async function SendResetPassword({
     params?: string;
 }) {
     await DeleteExpired();
+
+    if (!isValidEmail(email)) return { success: true, status: 200 };
+
+    // SEGURANÇA: limita pedidos de reset (evita spam de e-mails).
+    const [byEmail, byIp] = await Promise.all([
+        rateLimit(`reset:${email.toLowerCase()}`, 3, 60 * 60 * 1000),
+        rateLimitByIp('reset', 10, 60 * 60 * 1000),
+    ]);
+    if (!byEmail || !byIp) return { success: true, status: 200 };
 
     try {
         const findEmail = await prisma.user.findUnique({
@@ -92,6 +103,18 @@ export async function SendResetPassword({
 export async function ResetPassword({ password }: { password: string }) {
     await DeleteExpired();
 
+    // SEGURANÇA: regra mínima de senha no servidor.
+    if (
+        typeof password !== 'string' ||
+        password.length < 8 ||
+        password.length > 72
+    )
+        return {
+            success: false,
+            status: 400,
+            data: { code: 'INVALID_PASSWORD', message: 'Senha inválida' },
+        };
+
     const token = (await cookies()).get('resetPass');
     if (!token)
         return {
@@ -103,7 +126,10 @@ export async function ResetPassword({ password }: { password: string }) {
             },
         };
 
-    const decodeToken = await verifyToken({ token: token.value });
+    const decodeToken = await verifyToken({
+        token: token.value,
+        typ: 'resetpass',
+    });
     if (!decodeToken.success) {
         return {
             success: false,
@@ -231,7 +257,10 @@ export async function CancelResetPass({
         };
 
     if (!onlySession) {
-        const decodeToken = await verifyToken({ token: token.value });
+        const decodeToken = await verifyToken({
+            token: token.value,
+            typ: 'resetpass',
+        });
         if (!decodeToken.success) {
             return {
                 success: false,

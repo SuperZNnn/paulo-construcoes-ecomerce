@@ -1,7 +1,7 @@
 import { DeleteExpired } from '@/actions/auth';
 import { prisma } from '@/lib/prisma';
 import { redirect } from 'next/navigation';
-import jwt from 'jsonwebtoken';
+import { signToken } from '@/lib/tokens';
 import AuthoClient from './client';
 
 export default async function ({
@@ -9,8 +9,7 @@ export default async function ({
 }: {
     searchParams: Promise<{ id?: string; token?: string }>;
 }) {
-    const secret = process.env.JWT_SECRET;
-    if (!secret) redirect('/');
+    if (!process.env.JWT_SECRET) redirect('/');
 
     const { id, token } = await searchParams;
 
@@ -23,12 +22,11 @@ export default async function ({
     });
     if (!findToken) redirect('/sso/login');
 
-    const jwtToken = jwt.sign(
+    // SEGURANÇA: token tipado ('finishregister'), não serve como sessão.
+    const jwtToken = signToken(
         { email: findToken.email, id: findToken.id },
-        secret,
-        {
-            expiresIn: '10m',
-        },
+        'finishregister',
+        '10m',
     );
 
     return <AuthoClient token={jwtToken} />;

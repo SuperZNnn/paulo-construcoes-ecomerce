@@ -9,7 +9,10 @@ export default async function () {
     const cookie = (await cookies()).get('toFinished');
     if (!cookie) redirect('/sso/register');
 
-    const verify = await verifyToken({ token: cookie.value });
+    const verify = await verifyToken({
+        token: cookie.value,
+        typ: 'finishregister',
+    });
     if (!verify.success) redirect('/sso/register');
 
     return (

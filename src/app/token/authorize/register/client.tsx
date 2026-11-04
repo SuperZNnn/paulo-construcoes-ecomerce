@@ -1,6 +1,7 @@
 'use client';
 
-import { setFinishRegisterCookie } from '@/lib/tokens';
+// SEGURANÇA: usa a action que valida o tipo do token antes de gravar o cookie.
+import { StoreFinishRegisterToken } from '@/actions/tokencookies';
 import { useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { useRouter } from 'nextjs-toploader/app';
@@ -15,7 +16,7 @@ export default function AuthoClient({ token }: { token: string }) {
         const customParams = params.get('more');
 
         const fetchData = async () => {
-            const res = await setFinishRegisterCookie(token);
+            const res = await StoreFinishRegisterToken(token);
             if (res.success) {
                 router.push(
                     `/sso/finishregister${customParams ? `?${customParams}` : ''}`,

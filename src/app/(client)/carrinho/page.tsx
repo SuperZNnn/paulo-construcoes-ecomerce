@@ -4,7 +4,7 @@ import { prisma } from '@/lib/prisma';
 import { verifyToken } from '@/lib/tokens';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
-import Countdown, { Teste } from './countdown';
+import Countdown from './countdown';
 import styles from './cart.module.css';
 import { CartList, FinishButton } from './clientside';
 
@@ -15,7 +15,10 @@ export default async function () {
 
     const sessionToken = (await cookies()).get('session');
     if (sessionToken) {
-        const result = await verifyToken({ token: sessionToken.value });
+        const result = await verifyToken({
+            token: sessionToken.value,
+            typ: 'session',
+        });
         if (!result.success) redirect('/sso/auth');
 
         const tokenData = result.data as { email: string };
@@ -37,11 +40,14 @@ export default async function () {
     } else {
         const cartToken = (await cookies()).get('cart');
         if (cartToken) {
-            const result = await verifyToken({ token: cartToken.value });
-            const cartSession = (result.data as any).cart as CartData[];
-
-            cart = cartSession;
-            exp = (result.data as any).exp;
+            const result = await verifyToken({
+                token: cartToken.value,
+                typ: 'cart',
+            });
+            if (result.success) {
+                cart = ((result.data as any).cart as CartData[]) ?? [];
+                exp = (result.data as any).exp;
+            }
         }
     }
 
