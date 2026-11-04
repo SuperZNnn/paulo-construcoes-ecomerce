@@ -10,6 +10,7 @@ datasource db {
 model Config {
   secret    String @id
   lojaToken String
+  lojaAberta Boolean @default(true)
 
   adminNotf Json?
 }
@@ -41,6 +42,15 @@ model ProductImageRule {
   pattern   String   @unique
   imageKey  String   
   priority  Int      @default(0)
+  createdAt DateTime @default(now())
+}
+
+// Imagem própria de um produto específico. Tem prioridade sobre as regras de
+// pattern (ProductImageRule). O arquivo fica no S3 em 'product/(imageKey)'.
+model ProductImage {
+  id        String   @id @default(cuid())
+  codbarra  String   @unique
+  imageKey  String
   createdAt DateTime @default(now())
 }
 
@@ -141,6 +151,7 @@ enum PermissaoGroup {
   produtos
   pedidos
   funcionarios
+  loja
 }
 
 model FuncionarioPermissao {
@@ -169,6 +180,7 @@ enum OrderStatus {
   paid
   done
   canceled
+  sent
 }
 
 model Order {
@@ -176,13 +188,17 @@ model Order {
   status          OrderStatus @default(pending)
   totalAmount     Float
   totalAmountCard Float
+  shipping        Float       @default(0)
   customerName    String
   customerEmail   String
   customerCpf     String
+  customerNumber  String
   createdAt       DateTime    @default(now())
   updatedAt       DateTime    @updatedAt
   address         Json?
   cancelKey       String      @default(cuid())
 
-  items           Json        
+  items           Json
+  notifications   Json?
+  pagarmeid       String?
 }

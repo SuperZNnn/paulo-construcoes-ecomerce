@@ -6,6 +6,7 @@ import ShareButton from '@/components/ProductPage/share';
 import FinishPaymentClientSide from './clientside';
 import { cookies } from 'next/headers';
 import { prisma } from '@/lib/prisma';
+import { getLojaAberta } from '@/lib/loja';
 
 export default async function ({
     searchParams,
@@ -15,18 +16,23 @@ export default async function ({
     const { cart, shared } = await searchParams;
     if (!cart) redirect('/carrinho');
 
-    const getCart = await verifyToken({ token: cart });
+    const getCart = await verifyToken({ token: cart, typ: 'cart' });
     if (!getCart.success) redirect('/carrinho');
 
     const cartData = (getCart.data as any).cart as CartData[];
+    const lojaAberta = await getLojaAberta();
 
     const session = (await cookies()).get('session');
     let user: { email: string; fullname: string; cpf: string } | undefined;
 
     if (session) {
-        const verifySession = await verifyToken({ token: session.value! });
+        const verifySession = await verifyToken({
+            token: session.value!,
+            typ: 'session',
+        });
 
-        if (verifySession) {
+        // SEGURANÇA: antes era `if (verifySession)`, que é sempre verdadeiro.
+        if (verifySession.success) {
             const findUser = await prisma.user.findUnique({
                 where: { email: (verifySession.data as any).email },
             });
@@ -63,7 +69,17 @@ export default async function ({
                     )}
                 </header>
 
-                <FinishPaymentClientSide products={cartData} userData={user} />
+                {lojaAberta ? (
+                    <FinishPaymentClientSide
+                        products={cartData}
+                        userData={user}
+                    />
+                ) : (
+                    <p style={{ fontFamily: 'var(--font-inter)' }}>
+                        A loja está fechada no momento e não está aceitando
+                        pedidos. Tente novamente mais tarde!
+                    </p>
+                )}
             </article>
         </section>
     );

@@ -2,8 +2,8 @@
 
 import { adminAuth } from '@/lib/firebaseAdmin';
 import { prisma } from '@/lib/prisma';
-import { setFinishRegisterCookie, setSessionToken } from '@/lib/tokens';
-import jwt from 'jsonwebtoken';
+import { setFinishRegisterCookie, setSessionToken, signToken } from '@/lib/tokens';
+import { rateLimitByIp } from '@/lib/ratelimit';
 
 export async function ValidateFirebaseToken(idToken: string) {
     const jwtSecret = process.env.JWT_SECRET;
@@ -16,9 +16,21 @@ export async function ValidateFirebaseToken(idToken: string) {
                 message: 'Secret do jwt não está definida',
             },
         };
+
+    if (
+        typeof idToken !== 'string' ||
+        !(await rateLimitByIp('firebase', 30, 15 * 60 * 1000))
+    )
+        return {
+            success: false,
+            status: 429,
+            data: { code: 'TOO_MANY_REQUESTS', message: 'Tente mais tarde' },
+        };
+
     let decodedToken;
     try {
-        decodedToken = await adminAuth.verifyIdToken(idToken);
+        // SEGURANÇA: checkRevoked = true recusa tokens de contas revogadas.
+        decodedToken = await adminAuth.verifyIdToken(idToken, true);
     } catch (error) {
         console.error('Erro ao verificar token do Firebase:', error);
         return {
@@ -31,13 +43,39 @@ export async function ValidateFirebaseToken(idToken: string) {
         };
     }
 
-    const { email, name, picture, uid } = decodedToken;
+    const { email, name, picture, email_verified } = decodedToken;
+
+    // SEGURANÇA: antes qualquer provedor que devolvesse um e-mail (mesmo não
+    // verificado) logava direto na conta com aquele e-mail → tomada de conta.
+    // Também removemos o fallback "@@UI_<uid>" que criava contas sem e-mail.
+    if (!email || email_verified !== true) {
+        return {
+            success: false,
+            status: 401,
+            data: {
+                code: 'EMAIL_NOT_VERIFIED',
+                message: 'E-mail não verificado no provedor de login',
+            },
+        };
+    }
 
     try {
         const findAccount = await prisma.user.findUnique({
-            where: { email: email ?? `@@UI_${uid}` },
+            where: { email },
         });
         if (findAccount) {
+            // SEGURANÇA: o login social pulava o 2FA da conta.
+            if (findAccount.enabledTwoFA) {
+                return {
+                    success: false,
+                    status: 403,
+                    data: {
+                        code: 'TWOFA_REQUIRED',
+                        message: 'Entre com e-mail e senha para usar o 2FA',
+                    },
+                };
+            }
+
             await setSessionToken({
                 email: findAccount.email,
             });
@@ -52,21 +90,24 @@ export async function ValidateFirebaseToken(idToken: string) {
             };
         }
 
+        // O e-mail foi verificado pelo provedor, então um cadastro pendente
+        // antigo com esse e-mail pode ser substituído (antes dava erro 500).
+        await prisma.waitingUser.deleteMany({ where: { email } });
+
         const createRegister = await prisma.waitingUser.create({
             data: {
-                name,
-                email: email ?? `@@UI_${uid}`,
+                name: (name ?? email.split('@')[0]).slice(0, 100),
+                email,
                 password: `FB__${crypto.randomUUID()}`,
                 photo: picture,
             },
         });
 
-        const jwtToken = jwt.sign(
-            { email: email, id: createRegister.id },
-            jwtSecret,
-            {
-                expiresIn: '10m',
-            },
+        // SEGURANÇA: token tipado 'finishregister' (não serve como sessão).
+        const jwtToken = signToken(
+            { email, id: createRegister.id },
+            'finishregister',
+            '10m',
         );
         await setFinishRegisterCookie(jwtToken);
 

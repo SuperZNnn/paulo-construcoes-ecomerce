@@ -11,6 +11,7 @@ import { useSearchParams } from 'next/navigation';
 import { createOrder } from '@/actions/pagarme';
 import { useToasts } from '@/hooks/useToasts/useToasts';
 import { useRouter } from 'nextjs-toploader/app';
+import Link from 'next/link';
 
 export type ProductWithDetails = {
     cartItem: CartData;
@@ -78,9 +79,7 @@ export default function FinishPaymentClientSide({
                         item.cartItem.productId,
                     );
 
-                    if (
-                        response.status === 404
-                    ) {
+                    if (response.status === 404) {
                         notFoundIds.push(item.cartItem.id);
                         return null;
                     }
@@ -242,6 +241,7 @@ export default function FinishPaymentClientSide({
             cartjwt: cartJwt!,
             address,
             customer: {
+                formatedPhone: clientData.phone,
                 phoneArea,
                 phoneNumber,
                 email: clientData.email,
@@ -257,7 +257,10 @@ export default function FinishPaymentClientSide({
             router.push(`/order/view?id=${response.data?.orderid}`);
         } else {
             addToast({
-                text: 'Os produtos não estão disponíveis no momento!',
+                text:
+                    response.status === 423
+                        ? response.error!
+                        : 'Os produtos não estão disponíveis no momento!',
                 type: 'err',
             });
         }
@@ -289,7 +292,7 @@ export default function FinishPaymentClientSide({
                     className='flex_container column'
                     style={{ marginBottom: '1.5rem', gap: '0.5rem' }}
                 >
-                    <h4>Dados do cliente</h4>
+                    <h4>Dados do Cliente</h4>
                     <div
                         className='flex_container'
                         style={{ gap: '1vh', width: '100%' }}
@@ -438,6 +441,25 @@ export default function FinishPaymentClientSide({
                 >
                     Comprar
                 </button>
+
+                <p
+                    style={{
+                        fontSize: '0.75rem',
+                        marginTop: '0.5rem',
+                        textAlign: 'center',
+                        fontFamily: 'var(--font-inter)',
+                    }}
+                >
+                    Ao prosseguir com a compra, você concorda com nossos{' '}
+                    <Link
+                        href='/termos'
+                        target='_blank'
+                        style={{ textDecoration: 'underline' }}
+                    >
+                        Termos de Uso
+                    </Link>
+                    .
+                </p>
             </div>
         </section>
     );

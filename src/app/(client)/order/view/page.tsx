@@ -4,9 +4,15 @@ import { prisma } from '@/lib/prisma';
 import { redirect } from 'next/navigation';
 import styles from './orderstyles.module.css';
 import Image from 'next/image';
-import { CancelButton, CardProductList, EnableNotificationsButton, PayButton } from './client';
+import {
+    CancelButton,
+    CardProductList,
+    EnableNotificationsButton,
+    PayButton,
+} from './client';
 import { cookies } from 'next/headers';
 import { verifyToken } from '@/lib/tokens';
+import { formatCurrencyWithLeadingZero } from '@/utils/conveters';
 
 export default async function ({
     searchParams,
@@ -14,21 +20,24 @@ export default async function ({
     searchParams: Promise<{ id?: string; token?: string }>;
 }) {
     const { id, token } = await searchParams;
+    if (!id || typeof id !== 'string') redirect('/');
 
     const findOrder = await prisma.order.findUnique({
         where: { id },
     });
     if (!findOrder) redirect('/');
 
-    const havePerm = findOrder.cancelKey === token;
-
     const session = (await cookies()).get('session');
     let user: { email: string; fullname: string; cpf: string } | undefined;
 
     if (session) {
-        const verifySession = await verifyToken({ token: session.value! });
+        const verifySession = await verifyToken({
+            token: session.value!,
+            typ: 'session',
+        });
 
-        if (verifySession) {
+        // SEGURANÇA: antes era `if (verifySession)`, que é sempre verdadeiro.
+        if (verifySession.success) {
             const findUser = await prisma.user.findUnique({
                 where: { email: (verifySession.data as any).email },
             });
@@ -42,6 +51,13 @@ export default async function ({
         }
     }
 
+    // SEGURANÇA: antes qualquer pessoa com o ID via itens, endereço e telefone
+    // do pedido. Agora precisa do token do e-mail OU ser o dono logado.
+    const havePerm =
+        (typeof token === 'string' && findOrder.cancelKey === token) ||
+        (!!user && user.email === findOrder.customerEmail);
+    if (!havePerm) redirect('/');
+
     return (
         <section className={`${eStyles.section}`}>
             <h2>
@@ -53,7 +69,9 @@ export default async function ({
                                 : '',
                     }}
                 >
-                    Acompanhe sua compra
+                    {findOrder.status === 'done'
+                        ? 'Obrigado por comprar conosco!'
+                        : 'Acompanhe sua compra'}
                 </span>{' '}
                 <span style={{ fontSize: '1rem' }}>
                     {findOrder.status === 'canceled' ? 'Pedido Cancelado' : ''}
@@ -62,7 +80,7 @@ export default async function ({
 
             <div className={`${styles.order_status} flex_container`}>
                 <div
-                    className={`${styles.stage} ${['pending', 'pay_pending', 'paid', 'done'].includes(findOrder.status) ? styles.ok : ''} flex_container column clear`}
+                    className={`${styles.stage} ${['pending', 'pay_pending', 'sent', 'paid', 'done'].includes(findOrder.status) ? styles.ok : ''} flex_container column clear`}
                 >
                     <Image
                         src={'/images/icons/search.png'}
@@ -75,11 +93,11 @@ export default async function ({
                 </div>
 
                 <div
-                    className={`${styles.bar} ${['pay_pending', 'paid', 'done'].includes(findOrder.status) ? styles.ok : ''}`}
+                    className={`${styles.bar} ${['pay_pending', 'paid', 'sent', 'done'].includes(findOrder.status) ? styles.ok : ''}`}
                 />
 
                 <div
-                    className={`${styles.stage} ${['pay_pending', 'paid', 'done'].includes(findOrder.status) ? styles.ok : ''} flex_container column clear`}
+                    className={`${styles.stage} ${['pay_pending', 'paid', 'sent', 'done'].includes(findOrder.status) ? styles.ok : ''} flex_container column clear`}
                 >
                     <Image
                         src={'/images/icons/chain.png'}
@@ -88,15 +106,19 @@ export default async function ({
                         alt='Aguardando pagamento'
                     />
 
-                    <p>Aguardando pagamento</p>
+                    <p>
+                        {['paid', 'sent', 'done'].includes(findOrder.status)
+                            ? 'Pago'
+                            : 'Aguardando pagamento'}
+                    </p>
                 </div>
 
                 <div
-                    className={`${styles.bar} ${['paid', 'done'].includes(findOrder.status) ? styles.ok : ''}`}
+                    className={`${styles.bar} ${['paid', 'sent', 'done'].includes(findOrder.status) ? styles.ok : ''}`}
                 />
 
                 <div
-                    className={`${styles.stage} ${['paid', 'done'].includes(findOrder.status) ? styles.ok : ''} flex_container column clear`}
+                    className={`${styles.stage} ${['paid', 'sent', 'done'].includes(findOrder.status) ? styles.ok : ''} flex_container column clear`}
                 >
                     <Image
                         src={'/images/icons/login.png'}
@@ -106,6 +128,23 @@ export default async function ({
                     />
 
                     <p>Aguardando envio</p>
+                </div>
+
+                <div
+                    className={`${styles.bar} ${['sent', 'done'].includes(findOrder.status) ? styles.ok : ''}`}
+                />
+
+                <div
+                    className={`${styles.stage} ${['sent', 'done'].includes(findOrder.status) ? styles.ok : ''} flex_container column clear`}
+                >
+                    <Image
+                        src={'/images/icons/login.png'}
+                        width={48}
+                        height={48}
+                        alt='Enviado'
+                    />
+
+                    <p>Enviado</p>
                 </div>
 
                 <div
@@ -135,24 +174,64 @@ export default async function ({
                     products={findOrder.items as any}
                     orderId={findOrder.id}
                     orderStatus={findOrder.status}
+                    cancelKey={findOrder.cancelKey}
                 />
+                {findOrder.shipping !== 0 && (
+                    <p
+                        style={{
+                            fontFamily: 'var(--font-inter)',
+                            marginTop: '1vh',
+                        }}
+                    >
+                        Frete:{' '}
+                        <b>
+                            {formatCurrencyWithLeadingZero(findOrder.shipping)}
+                        </b>
+                    </p>
+                )}
             </div>
 
-            
-                <div className={`${cStyles.finish_payment} flex_container`} style={{ gap: '1vh' }}>
-                    {havePerm && (<CancelButton />)}
+            <Image
+                src={`https://api.qrserver.com/v1/create-qr-code/?size=143x143&data=${encodeURIComponent(`${process.env.NEXT_PUBLIC_ADMIN_URL}/dashboard/a/pedidos_ver?order=${findOrder.id}`)}&bgcolor=f2f2f2&color=0d0d0d`}
+                height={148}
+                width={148}
+                alt='Qrcode do pedido'
+                className={styles.adminqrc}
+            />
 
-                    {findOrder.status !== 'canceled' && <EnableNotificationsButton />}
+            <div
+                className={`${cStyles.finish_payment} flex_container`}
+                style={{ gap: '1vh' }}
+            >
+                {findOrder.status !== 'canceled' &&
+                    findOrder.status !== 'sent' &&
+                    findOrder.status !== 'done' && (
+                        <CancelButton
+                            cancelKey={findOrder.cancelKey}
+                            orderId={id!}
+                        />
+                    )}
 
-                    {findOrder.status === 'pay_pending' && <PayButton
+                {findOrder.status !== 'canceled' &&
+                    findOrder.status !== 'done' && (
+                        <EnableNotificationsButton
+                            orderId={findOrder.id}
+                            cancelKey={findOrder.cancelKey}
+                        />
+                    )}
+
+                {findOrder.status === 'pay_pending' && (
+                    <PayButton
+                        userPhone={findOrder.customerNumber}
                         address={findOrder.address}
                         subtotal={findOrder.totalAmount}
                         subcard={findOrder.totalAmountCard}
                         cartJwt={findOrder.id}
                         userData={user}
-                    />}
-                </div>
-            
+                        shipping={findOrder.shipping}
+                    />
+                )}
+            </div>
         </section>
     );
 }

@@ -1,6 +1,7 @@
 'use client';
 
-import { deleteOrder, getProductInfo, updateCart } from '@/actions/commerce';
+// SEGURANÇA: deleteOrder foi removido (cancelava qualquer pedido sem autenticação).
+import { CancelOrder, getProductInfo, updateCart } from '@/actions/commerce';
 import {
     CheckoutProductCard,
     ProductWithDetails,
@@ -11,14 +12,18 @@ import { useToasts } from '@/hooks/useToasts/useToasts';
 import { usePathname } from 'next/navigation';
 import PaymentModal from '../../finalizarpagamento/paymodal';
 import { JsonValue } from '@prisma/client/runtime/client';
+import { urlBase64ToUint8Array } from '@/utils/conveters';
+import { ScheduleOrderNot } from '@/actions/notifications';
 
 export function CardProductList({
     products,
     disableEdit,
     orderId,
-    orderStatus
+    orderStatus,
+    cancelKey,
 }: {
     orderId: string;
+    cancelKey?: string;
     disableEdit?: boolean;
     products: { quantity: number; productId: string; unitPrice: number }[];
     orderStatus: string;
@@ -48,9 +53,7 @@ export function CardProductList({
                         item.cartItem.productId,
                     );
 
-                    if (
-                        response.status === 404
-                    ) {
+                    if (response.status === 404) {
                         notFoundIds.push(item.cartItem.id);
                         return null;
                     }
@@ -87,9 +90,11 @@ export function CardProductList({
 
     useEffect(() => {
         const handleDelete = async () => {
-            if (orderStatus === 'done') return 
+            if (orderStatus === 'done') return;
 
-            await deleteOrder(orderId);
+            // SEGURANÇA: o cancelamento automático agora exige a cancelKey,
+            // validada no servidor (antes qualquer um cancelava pelo ID).
+            if (cancelKey) await CancelOrder(orderId, cancelKey);
             router.push('/');
         };
 
@@ -123,63 +128,147 @@ export function CardProductList({
     );
 }
 
-export function CancelButton() {
-    const router = useRouter();
-    const { addToast } = useToasts();
-    const pathname = usePathname();
+export function CancelButton({
+    cancelKey,
+    orderId,
+}: {
+    cancelKey?: string;
+    orderId: string;
+}) {
+    const { addToast, setDone } = useToasts();
+    const [loading, setLoading] = useState<boolean>(false);
+
+    const handleCancel = async () => {
+        if (!cancelKey || loading) return;
+
+        const toast = addToast({ text: 'Carregando!', type: 'loading' });
+        setLoading(true);
+
+        const response = await CancelOrder(orderId, cancelKey);
+
+        setDone(toast!);
+        setLoading(false);
+
+        if (!response.success) {
+            addToast({ text: 'Erro ao cancelar pedido', type: 'err' });
+        }
+    };
 
     return (
-        <a
-            href={pathname}
-            onClick={async (e) => {
-                e.preventDefault();
-            }}
-        >
-            <button className='simple_button'>Cancelar compra</button>
-        </a>
+        <button onClick={handleCancel} className='simple_button'>
+            Cancelar compra
+        </button>
     );
 }
-export function EnableNotificationsButton() {
-    const router = useRouter();
-    const { addToast } = useToasts();
-    const pathname = usePathname();
+
+export function EnableNotificationsButton({
+    orderId,
+    cancelKey,
+}: {
+    orderId: string;
+    cancelKey: string;
+}) {
+    const { addToast, setDone } = useToasts();
+
+    const [loading, setLoading] = useState<boolean>(false);
+
+    const handleActiveNot = async () => {
+        if (loading) return;
+
+        try {
+            const vapidPublicKey = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
+            if (!vapidPublicKey) return;
+
+            const permission = await Notification.requestPermission();
+            if (permission !== 'granted') {
+                addToast({ text: 'Permissão Negada!', type: 'err' });
+                return;
+            }
+
+            const registration =
+                await navigator.serviceWorker.register('/sw.js');
+            await navigator.serviceWorker.ready;
+
+            let subscription = await registration.pushManager.getSubscription();
+            if (subscription) {
+                await subscription.unsubscribe();
+            }
+
+            const applicationServerKey = urlBase64ToUint8Array(vapidPublicKey);
+
+            subscription = await registration.pushManager.subscribe({
+                userVisibleOnly: true,
+                applicationServerKey,
+            });
+
+            setLoading(true);
+            const toast = addToast({ text: 'Carregando!', type: 'loading' });
+
+            const res = await ScheduleOrderNot({
+                subscription: subscription.toJSON(),
+                order: orderId,
+                // SEGURANÇA: só quem tem a chave do pedido pode se inscrever.
+                cancelKey,
+            });
+            setLoading(false);
+            setDone(toast!);
+
+            if (res.success) {
+                addToast({ text: 'Notificação agendada!', type: 'success' });
+            } else {
+                addToast({ text: 'Erro ao agendar notificação', type: 'err' });
+            }
+        } catch {
+            addToast({ text: 'Erro ao agendar notificação', type: 'err' });
+        }
+    };
 
     return (
-        <a
-            href={pathname}
-            onClick={async (e) => {
-                e.preventDefault();
-            }}
+        <button
+            className='simple_button'
+            onClick={handleActiveNot}
+            disabled={loading}
         >
-            <button className='simple_button'>Receber Notificações</button>
-        </a>
+            Receber Notificações
+        </button>
     );
 }
 
-export function PayButton ({
+export function PayButton({
     userData,
     subtotal,
     subcard,
     cartJwt,
     address,
+    userPhone,
+    shipping,
 }: {
     userData: { email: string; fullname: string; cpf: string } | undefined;
+    userPhone?: string;
     subtotal: number;
     subcard: number;
     cartJwt: string;
+    shipping: number;
     address: JsonValue;
 }) {
-    const pathname = usePathname();
-    const [showPayModal, setShowPayModal] = useState<boolean>(false)
+    const [showPayModal, setShowPayModal] = useState<boolean>(false);
 
     return (
         <>
-            
-            <button onClick={() => { setShowPayModal(true) }} className='simple_button'>Pagar</button>
+            <button
+                onClick={() => {
+                    setShowPayModal(true);
+                }}
+                className='simple_button'
+            >
+                Pagar
+            </button>
 
             {showPayModal && (
                 <PaymentModal
+                    shipping={shipping}
                     setShow={setShowPayModal}
+                    userPhone={userPhone}
                     userData={userData}
                     subcard={subcard}
                     subtotal={subtotal}
@@ -188,5 +277,5 @@ export function PayButton ({
                 />
             )}
         </>
-    )
+    );
 }

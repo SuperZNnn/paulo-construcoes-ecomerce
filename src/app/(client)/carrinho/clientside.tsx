@@ -25,10 +25,6 @@ export function CartList({ data }: { data: CartData[] }) {
     const router = useRouter();
 
     useEffect(() => {
-        setDataState(data);
-    }, [data]);
-
-    useEffect(() => {
         const fetchProducts = async () => {
             const missingProducts = dataState.filter(
                 (item) => !products[item.productId],

@@ -1,7 +1,7 @@
 import { DeleteExpired } from '@/actions/auth';
 import { prisma } from '@/lib/prisma';
 import { redirect } from 'next/navigation';
-import jwt from 'jsonwebtoken';
+import { signToken } from '@/lib/tokens';
 import ResetPClient from './client';
 import bcrypt from 'bcrypt';
 
@@ -10,8 +10,7 @@ export default async function ({
 }: {
     searchParams: Promise<{ email?: string; token?: string; id?: string }>;
 }) {
-    const secret = process.env.JWT_SECRET;
-    if (!secret) redirect('/');
+    if (!process.env.JWT_SECRET) redirect('/');
 
     const { email, token, id } = await searchParams;
 
@@ -19,21 +18,24 @@ export default async function ({
 
     await DeleteExpired();
 
+    // SEGURANÇA: filtra também pelo tipo, para não aceitar tokens de outro fluxo.
     const findToken = await prisma.tokenManager.findUnique({
-        where: { id, email },
+        where: { id, email, type: 'resetpassword' },
     });
     if (!findToken) redirect('/sso/auth');
 
-    const hashToken = (findToken.data as any).token;
-    const validate = bcrypt.compare(token, hashToken);
+    const hashToken = (findToken.data as any)?.token;
+    // SEGURANÇA: faltava o await — a Promise era sempre "truthy" e a
+    // validação do token nunca falhava aqui.
+    const validate =
+        typeof hashToken === 'string' &&
+        (await bcrypt.compare(token, hashToken));
     if (!validate) redirect('/');
 
-    const jwtToken = jwt.sign(
+    const jwtToken = signToken(
         { email: findToken.email, id: findToken.id, token },
-        secret,
-        {
-            expiresIn: '10m',
-        },
+        'resetpass',
+        '10m',
     );
 
     return <ResetPClient token={jwtToken} />;

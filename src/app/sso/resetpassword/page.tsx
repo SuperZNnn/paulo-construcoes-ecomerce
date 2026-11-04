@@ -9,7 +9,7 @@ export default async function () {
     const cookie = (await cookies()).get('resetPass');
     if (!cookie) redirect('/sso/login');
 
-    const verify = await verifyToken({ token: cookie.value });
+    const verify = await verifyToken({ token: cookie.value, typ: 'resetpass' });
     if (!verify.success) redirect('/sso/login');
 
     return (

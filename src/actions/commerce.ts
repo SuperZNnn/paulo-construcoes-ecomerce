@@ -3,19 +3,34 @@
 import { prisma } from '@/lib/prisma';
 import { getSession } from './auth';
 import { cookies } from 'next/headers';
-import jwt from 'jsonwebtoken';
-import { verifyToken } from '@/lib/tokens';
+import { signToken, verifyToken } from '@/lib/tokens';
 import { randomUUID } from 'crypto';
-import { getSignedImage } from '@/components/MainPage/ProductsContainer';
 import { getProductImageKey, QueryBarCode } from '@/lib/lojabd';
 import { Products } from '@/generated/prisma/client';
+import axios from 'axios';
+import { revalidatePath } from 'next/cache';
+import { sendEmail } from '@/lib/mailer';
+import { OrderStatus } from '@/utils/emailgenerator';
+import {
+    isValidProductId,
+    MAX_CART_ITEMS,
+    MAX_ITEM_QUANTITY,
+    normalizeCart,
+} from '@/utils/security';
 
 export type CartData = { productId: string; quantity: number; id: string };
 
 export async function verifyQuant(productId: string) {
+    // SEGURANÇA: valida o id antes de mandar para a API interna.
+    if (!isValidProductId(productId))
+        return {
+            status: 400,
+            success: false,
+        };
+
     try {
         const prodFind = await QueryBarCode({ key: productId });
-        if (prodFind.data.produtos.length === 0)
+        if (!prodFind.success || prodFind.data.produtos.length === 0)
             return {
                 status: 404,
                 success: false,
@@ -36,6 +51,19 @@ export async function verifyQuant(productId: string) {
     }
 }
 
+/**
+ * SEGURANÇA: confere se cada item do carrinho existe e tem estoque suficiente.
+ * Antes o updateCart salvava qualquer quantidade sem consultar o estoque.
+ */
+async function checkCartStock(cart: CartData[]) {
+    for (const item of cart) {
+        const stock = await verifyQuant(item.productId);
+        if (!stock.success || !stock.data) return false;
+        if (item.quantity > stock.data.quantity) return false;
+    }
+    return true;
+}
+
 export async function EraseCookie() {
     (await cookies()).delete('cart');
 
@@ -52,6 +80,23 @@ export async function addProductToCart({
     product: string;
     quant: number;
 }) {
+    // SEGURANÇA: antes aceitava quantidade negativa, fracionária ou NaN.
+    if (
+        !isValidProductId(product) ||
+        typeof quant !== 'number' ||
+        !Number.isInteger(quant) ||
+        quant < 1 ||
+        quant > MAX_ITEM_QUANTITY
+    ) {
+        return {
+            success: false,
+            status: 400,
+            data: {
+                code: 'INVALID_DATA',
+            },
+        };
+    }
+
     const validateQuant = await verifyQuant(product);
 
     if (!validateQuant.success || !validateQuant.data) {
@@ -68,10 +113,6 @@ export async function addProductToCart({
     const session = await getSession();
 
     if (session.success) {
-        if (!session.success) {
-            return session;
-        }
-
         const sessionData = session.data as {
             email: string;
         };
@@ -106,6 +147,17 @@ export async function addProductToCart({
                 data: { quantity: newQuantity },
             });
         } else {
+            // SEGURANÇA: limite de itens diferentes no carrinho.
+            const count = await prisma.clientCart.count({
+                where: { userEmail },
+            });
+            if (count >= MAX_CART_ITEMS)
+                return {
+                    success: false,
+                    status: 409,
+                    data: { code: 'CART_FULL' },
+                };
+
             await prisma.clientCart.create({
                 data: {
                     productId: product,
@@ -128,9 +180,7 @@ export async function addProductToCart({
         };
     }
 
-    const jwtSecret = process.env.JWT_SECRET;
-
-    if (!jwtSecret) {
+    if (!process.env.JWT_SECRET) {
         return {
             success: false,
             status: 500,
@@ -149,6 +199,7 @@ export async function addProductToCart({
     if (cartToken) {
         const result = await verifyToken({
             token: cartToken.value,
+            typ: 'cart',
         });
 
         if (result.success) {
@@ -156,7 +207,7 @@ export async function addProductToCart({
                 cart: CartData[];
             };
 
-            cart = cartData.cart;
+            cart = normalizeCart(cartData.cart) ?? [];
         }
     }
 
@@ -166,7 +217,7 @@ export async function addProductToCart({
         ? existingProduct.quantity + quant
         : quant;
 
-    if (newQuantity > availableStock) {
+    if (newQuantity > availableStock || newQuantity > MAX_ITEM_QUANTITY) {
         return {
             success: false,
             status: 409,
@@ -188,6 +239,13 @@ export async function addProductToCart({
                 : item,
         );
     } else {
+        if (cart.length >= MAX_CART_ITEMS)
+            return {
+                success: false,
+                status: 409,
+                data: { code: 'CART_FULL' },
+            };
+
         newCart = [
             ...cart,
             {
@@ -198,21 +256,14 @@ export async function addProductToCart({
         ];
     }
 
-    const signedCart = jwt.sign(
-        {
-            cart: newCart,
-        },
-        jwtSecret,
-        {
-            expiresIn: '15m',
-        },
-    );
+    const signedCart = signToken({ cart: newCart }, 'cart', '15m');
 
     cookieStore.set({
         name: 'cart',
         value: signedCart,
         httpOnly: true,
         secure: process.env.NODE_ENV === 'production',
+        sameSite: 'lax',
         path: '/',
         maxAge: 60 * 15,
     });
@@ -226,10 +277,8 @@ export async function addProductToCart({
     };
 }
 
-export async function updateCart(newCart: CartData[]) {
-    const jwtSecret = process.env.JWT_SECRET;
-
-    if (!jwtSecret) {
+export async function updateCart(rawCart: CartData[]) {
+    if (!process.env.JWT_SECRET) {
         return {
             success: false,
             status: 500,
@@ -240,14 +289,30 @@ export async function updateCart(newCart: CartData[]) {
         };
     }
 
+    // SEGURANÇA: o carrinho vem do navegador. Antes era assinado/salvo como
+    // veio (quantidade negativa, fracionária, sem checar estoque), o que
+    // permitia manipular o valor total do pedido.
+    const newCart = normalizeCart(rawCart);
+    if (!newCart) {
+        return {
+            success: false,
+            status: 400,
+            message: 'Carrinho inválido',
+        };
+    }
+
     try {
+        if (!(await checkCartStock(newCart))) {
+            return {
+                success: false,
+                status: 409,
+                message: 'Estoque insuficiente',
+            };
+        }
+
         const session = await getSession();
 
         if (session.success) {
-            if (!session.success) {
-                return session;
-            }
-
             const sessionData = session.data as {
                 email: string;
             };
@@ -318,15 +383,14 @@ export async function updateCart(newCart: CartData[]) {
             };
         }
 
-        const signedCart = jwt.sign({ cart: newCart }, jwtSecret, {
-            expiresIn: '15m',
-        });
+        const signedCart = signToken({ cart: newCart }, 'cart', '15m');
 
         cookieStore.set({
             name: 'cart',
             value: signedCart,
             httpOnly: true,
             secure: process.env.NODE_ENV === 'production',
+            sameSite: 'lax',
             path: '/',
             maxAge: 60 * 15,
         });
@@ -346,8 +410,19 @@ export async function updateCart(newCart: CartData[]) {
 }
 
 export async function getProductInfo(id: string) {
+    // SEGURANÇA: valida o id antes de mandar para a API interna.
+    if (!isValidProductId(id))
+        return {
+            status: 404,
+            success: false,
+        };
+
     const findProduct = await QueryBarCode({ key: id });
-    if (!findProduct.data || findProduct.data.produtos.length === 0)
+    if (
+        !findProduct.success ||
+        !findProduct.data ||
+        findProduct.data.produtos.length === 0
+    )
         return {
             status: 404,
             success: false,
@@ -361,7 +436,7 @@ export async function getProductInfo(id: string) {
         slug: '',
         estoque: prod.qtddisponivel,
         prices: { price: prod.valorminimo, promo: prod.valor },
-        image: await getProductImageKey(prod.descricao),
+        image: await getProductImageKey(prod.codbarra, prod.descricao),
         code: prod.codbarra,
         type: 'abracadeiras',
         sells: 0,
@@ -377,10 +452,48 @@ export async function getProductInfo(id: string) {
     };
 }
 
-export async function getCartJwt() {
-    const jwtSecret = process.env.JWT_SECRET;
+export async function getCartJwtCC({ cart: rawCart }: { cart: CartData[] }) {
+    if (!process.env.JWT_SECRET) {
+        return {
+            success: false,
+            status: 500,
+            data: {
+                code: 'INVALID_SECRET',
+                message: 'Secret do JWT não está definida',
+            },
+        };
+    }
 
-    if (!jwtSecret) {
+    // SEGURANÇA: antes assinava QUALQUER carrinho enviado pelo cliente.
+    const cart = normalizeCart(rawCart);
+    if (!cart || cart.length === 0) {
+        return {
+            status: 400,
+            success: false,
+        };
+    }
+
+    if (!(await checkCartStock(cart))) {
+        return {
+            status: 409,
+            success: false,
+        };
+    }
+
+    const token = signToken({ cart }, 'cart', '1h');
+
+    return {
+        success: true,
+        status: 200,
+        data: {
+            token,
+            cart,
+        },
+    };
+}
+
+export async function getCartJwt() {
+    if (!process.env.JWT_SECRET) {
         return {
             success: false,
             status: 500,
@@ -420,6 +533,7 @@ export async function getCartJwt() {
             if (cartToken) {
                 const result = await verifyToken({
                     token: cartToken.value,
+                    typ: 'cart',
                 });
 
                 if (result.success) {
@@ -431,21 +545,23 @@ export async function getCartJwt() {
             }
         }
 
-        if (cart.length === 0) {
+        // SEGURANÇA: revalida antes de gerar o token do checkout.
+        const safeCart = normalizeCart(cart);
+        if (!safeCart || safeCart.length === 0) {
             return {
                 status: 400,
                 success: false,
             };
         }
 
-        const token = jwt.sign({ cart }, jwtSecret, { expiresIn: '1h' });
+        const token = signToken({ cart: safeCart }, 'cart', '1h');
 
         return {
             success: true,
             status: 200,
             data: {
                 token,
-                cart,
+                cart: safeCart,
             },
         };
     } catch {
@@ -457,11 +573,97 @@ export async function getCartJwt() {
     }
 }
 
-export async function deleteOrder(id: string) {
-    await prisma.order.update({
-        where: { id },
-        data: {
-            status: 'canceled'
+// SEGURANÇA: a função deleteOrder(id) foi REMOVIDA. Ela era uma server action
+// sem nenhuma autenticação: qualquer pessoa com o ID cancelava o pedido.
+// Use CancelOrder(orderId, cancelKey), que exige a chave do pedido.
+
+// SEGURANÇA: status em que o cliente ainda pode cancelar. Antes o servidor
+// cancelava e ESTORNAVA até pedidos já enviados/concluídos (o botão só
+// sumia na tela, mas a action aceitava).
+const CUSTOMER_CANCELABLE = ['pending', 'pay_pending', 'paid'] as const;
+
+export async function CancelOrder(orderId: string, permissionKey: string) {
+    if (typeof orderId !== 'string' || typeof permissionKey !== 'string')
+        return {
+            status: 400,
+            success: false,
+        };
+
+    try {
+        const findOrder = await prisma.order.findUnique({
+            where: { cancelKey: permissionKey, id: orderId },
+        });
+        if (!findOrder)
+            return {
+                status: 404,
+                success: false,
+            };
+
+        // SEGURANÇA: update condicional pelo status (evita corrida entre o
+        // cliente cancelar e o admin marcar como enviado ao mesmo tempo).
+        const updated = await prisma.order.updateMany({
+            where: {
+                id: orderId,
+                cancelKey: permissionKey,
+                status: { in: [...CUSTOMER_CANCELABLE] },
+            },
+            data: { status: 'canceled' },
+        });
+        if (updated.count === 0)
+            return {
+                status: 409,
+                success: false,
+            };
+
+        const order = { ...findOrder, status: 'canceled' as const };
+
+        revalidatePath('/order/view');
+
+        await Promise.all([
+            sendEmail({
+                message: OrderStatus({
+                    name: '',
+                    token: order.cancelKey,
+                    id: order.id,
+                    diffMessage: `O cliente cancelou o Pedido!`,
+                    diffTitle: 'Pedido Cancelado!',
+                    cancel: true,
+                }),
+                to: process.env.LOJA_EMAIL!,
+                title: 'Pedido cancelado pelo cliente!',
+            }),
+        ]);
+
+        if (order.pagarmeid) {
+            try {
+                const secretKey = process.env.PAGARME_SECRET_KEY;
+                const pagarmeAuth = `Basic ${Buffer.from(`${secretKey}:`).toString('base64')}`;
+
+                await axios.delete(
+                    `https://api.pagar.me/core/v5/charges/${encodeURIComponent(order.pagarmeid)}`,
+                    {
+                        headers: {
+                            Authorization: pagarmeAuth,
+                            'Content-Type': 'application/json',
+                        },
+                    },
+                );
+            } catch (refundError) {
+                console.error(
+                    `❌ Erro de comunicação ao tentar estornar no Pagar.me:`,
+                    refundError,
+                );
+            }
         }
-    });
+
+        return {
+            status: 200,
+            success: true,
+        };
+    } catch {
+        return {
+            status: 500,
+            success: false,
+        };
+    }
 }

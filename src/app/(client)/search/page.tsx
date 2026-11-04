@@ -5,6 +5,7 @@ import { redirect } from 'next/navigation';
 import styles from './searchpage.module.css';
 import Link from 'next/link';
 import { Suspense } from 'react';
+import { formatCurrencyWithLeadingZero } from '@/utils/conveters';
 
 export default async function SearchPage({
     searchParams,
@@ -66,19 +67,32 @@ const ProductResult = ({ data }: { data: any }) => {
                     />
                 }
             >
-                <ProductImageWrapper descricao={data.descricao} />
+                <ProductImageWrapper
+                    codbarra={data.codbarra}
+                    descricao={data.descricao}
+                />
             </Suspense>
 
             <div className={`${styles.info}`}>
                 <p className={styles.tt}>{data.descricao.replace(/\*$/, '')}</p>
                 <p>Código: {data.codbarra}</p>
+
+                <p style={{ fontSize: '1rem', fontWeight: 'bolder' }}>
+                    {formatCurrencyWithLeadingZero(data.valorminimo)}
+                </p>
             </div>
         </Link>
     );
 };
 
-async function ProductImageWrapper({ descricao }: { descricao: string }) {
-    const image = await getProductImageKey(descricao);
+async function ProductImageWrapper({
+    codbarra,
+    descricao,
+}: {
+    codbarra: string;
+    descricao: string;
+}) {
+    const image = await getProductImageKey(codbarra, descricao);
 
     return (
         <Image

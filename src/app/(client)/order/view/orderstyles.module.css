@@ -31,3 +31,9 @@
         }
     }
 }
+
+.adminqrc {
+    position: absolute;
+    bottom: 9vh;
+    right: 1.5vh;
+}

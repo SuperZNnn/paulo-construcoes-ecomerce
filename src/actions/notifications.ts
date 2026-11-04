@@ -1,125 +1,119 @@
-'use server'
+'use server';
 
 import { prisma } from '@/lib/prisma';
-import webpush from 'web-push'
-import { AuthorizeLogin } from './2fa';
+import { verifyFuncionarioOtp } from '@/lib/otp';
+import { parseSubscription } from '@/lib/pushnotifications';
+import { rateLimitByIp } from '@/lib/ratelimit';
 
-webpush.setVapidDetails(
-    process.env.VAPID_SUBJECT!,
-    process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY!,
-    process.env.VAPID_PRIVATE_KEY!,
-);
+// SEGURANÇA: SendPendingOrderNot foi movido para src/lib/pushnotifications.ts
+// (server-only) para não ser mais chamável pelo navegador.
 
-export async function ScheduleAdminNotification ({
+const MAX_SUBSCRIPTIONS = 20;
+
+export async function ScheduleAdminNotification({
     subscription,
     otp,
-    holderId
+    holderId,
 }: {
-    subscription: any,
+    subscription: any;
     otp: string;
-    holderId: string
+    holderId: string;
 }) {
     try {
-        if (!subscription) {
-            return { status: 400, success: false }
+        const sub = parseSubscription(subscription);
+        if (!sub || typeof holderId !== 'string') {
+            return { status: 400, success: false };
         }
 
-        const findHolder = await prisma.funcionario.findUnique({
-            where: { id: holderId, notActive: true }
-        })
-        if (!findHolder) return { status: 401, success: false }
+        // SEGURANÇA: limite extra por IP além do bloqueio da conta.
+        if (!(await rateLimitByIp('admin-notif', 10, 15 * 60 * 1000)))
+            return { status: 429, success: false };
 
-        const authorize = await AuthorizeLogin(otp, findHolder)
-        if (!authorize.success) return authorize
+        const findHolder = await prisma.funcionario.findUnique({
+            where: { id: holderId, notActive: true },
+        });
+        if (!findHolder) return { status: 401, success: false };
+
+        // SEGURANÇA: agora com bloqueio após 5 erros (antes era ilimitado).
+        const authorize = await verifyFuncionarioOtp(findHolder.id, otp);
+        if (!authorize.success) return authorize;
 
         const allSchedules = await prisma.config.findUnique({
-            where: { secret: process.env.BD_SECRET! }
-        })
-        if (!allSchedules) { return { status: 500, success: false } }
+            where: { secret: process.env.BD_SECRET! },
+        });
+        if (!allSchedules) {
+            return { status: 500, success: false };
+        }
 
-        const notifs = (allSchedules.adminNotf as any[]) || []
+        const notifs = (allSchedules.adminNotf as any[]) || [];
 
         // Evita duplicatas checando se o endpoint já existe na lista
-        const exists = notifs.some(n => n.endpoint === subscription.endpoint)
-        const newNotifs = exists ? notifs : [...notifs, subscription]
+        const exists = notifs.some((n) => n.endpoint === sub.endpoint);
+        const newNotifs = exists ? notifs : [...notifs, sub];
 
         await prisma.config.update({
             where: { secret: process.env.BD_SECRET! },
-            data: { adminNotf: newNotifs }
-        })
+            data: { adminNotf: newNotifs },
+        });
 
         return {
             status: 200,
-            success: true
-        }
-    }
-    catch (err){
+            success: true,
+        };
+    } catch (err) {
         return {
             status: 500,
-            success: false
-        }
+            success: false,
+        };
     }
 }
 
-export async function SendPendingOrderNot ({ orderId, message, body }: { orderId: string; message?: string; body?: string }) {
+export async function ScheduleOrderNot({
+    subscription,
+    order,
+    cancelKey,
+}: {
+    subscription: any;
+    order: string;
+    cancelKey: string;
+}) {
     try {
-        const order = await prisma.order.findUnique({
-            where: { id: orderId }
-        })
-        if (!order) return { status: 404, success: false }
+        const sub = parseSubscription(subscription);
+        if (!sub || typeof order !== 'string' || typeof cancelKey !== 'string')
+            return { status: 400, success: false };
 
-        const allSchedules = await prisma.config.findUnique({
-            where: { secret: process.env.BD_SECRET! }
-        })
-        if (!allSchedules) { return { status: 500, success: false } }
+        // SEGURANÇA: antes bastava o ID do pedido para se inscrever e receber
+        // as atualizações dele. Agora exige a chave do pedido.
+        const findOrder = await prisma.order.findUnique({
+            where: { id: order, cancelKey },
+        });
+        if (!findOrder)
+            return {
+                status: 404,
+                success: false,
+            };
 
-        const notify = (allSchedules.adminNotf as any[]) || []
-        const validSubscriptions: any[] = []
-        let hasChanges = false
+        const notifs = (findOrder.notifications as any[]) || [];
 
-        await Promise.allSettled(
-            notify.map(async (notif) => {
-                try {
-                    const payload = JSON.stringify({
-                        title: message??`Novo pedido!`,
-                        body: body??`Pedido de Id ${orderId} necessita de analise`,
-                        url: `${process.env.NEXT_PUBLIC_ADMIN_URL}/dashboard/a/pedidos_ver?order=${orderId}`
-                    })
-                    await webpush.sendNotification(
-                        notif as unknown as webpush.PushSubscription,
-                        payload
-                    )
+        const exists = notifs.some((n) => n.endpoint === sub.endpoint);
+        if (!exists && notifs.length >= MAX_SUBSCRIPTIONS)
+            return { status: 409, success: false };
 
-                    validSubscriptions.push(notif)
-                } 
-                catch (err: any) {
-                    console.error(`Erro ao enviar notificação para endpoint:`, err?.endpoint);
-                    
-                    if (err.statusCode === 410 || err.statusCode === 404) {
-                        hasChanges = true
-                    } else {
-                        validSubscriptions.push(notif)
-                    }
-                }
-            })
-        )
+        const newNotifs = exists ? notifs : [...notifs, sub];
 
-        if (hasChanges) {
-            await prisma.config.update({
-                where: { secret: process.env.BD_SECRET! },
-                data: { adminNotf: validSubscriptions }
-            })
-        }
+        await prisma.order.update({
+            where: { id: order },
+            data: { notifications: newNotifs },
+        });
 
         return {
             status: 200,
-            success: true
-        }
-    }
-    catch {
+            success: true,
+        };
+    } catch {
         return {
             status: 500,
-            success: false
-        }
+            success: false,
+        };
     }
 }

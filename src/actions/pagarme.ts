@@ -5,11 +5,16 @@ import { getProductInfo } from './commerce';
 import { prisma } from '@/lib/prisma';
 import { JsonValue } from '@prisma/client/runtime/client';
 import { sendEmail } from '@/lib/mailer';
-import { OrderStatus } from '@/utils/emailgenerator';
+import { NewOrder, OrderStatus } from '@/utils/emailgenerator';
 import { cookies } from 'next/headers';
-import jwt from 'jsonwebtoken';
+import { signToken } from '@/lib/tokens';
 import { getSession } from './auth';
-import { SendPendingOrderNot } from './notifications';
+// SEGURANÇA: agora vem de um módulo server-only (não é mais endpoint público).
+import { SendPendingOrderNot } from '@/lib/pushnotifications';
+import { rateLimitByIp } from '@/lib/ratelimit';
+import { isValidEmail, normalizeCart } from '@/utils/security';
+import { isValidCpf } from '@/utils/validators';
+import { getLojaAberta } from '@/lib/loja';
 
 export interface CustomerPayload {
     name: string;
@@ -17,21 +22,117 @@ export interface CustomerPayload {
     cpf: string;
     phoneArea: string;
     phoneNumber: string;
+    formatedPhone: string;
 }
 
-export interface CardPayload {
-    number: string;
-    holderName: string;
-    expMonth: string;
-    expYear: string;
-    cvv: string;
+export interface PixCustomerPayload {
+    name: string;
+    email: string;
+    cpf: string;
+    phoneArea: string;
+    phoneNumber: string;
+}
+
+export interface PixPaymentPayload {
+    cartjwt: string;
+    customer: PixCustomerPayload;
 }
 
 export interface PaymentPayload {
     cartjwt: string;
-    card: CardPayload;
+    // SEGURANÇA (PCI-DSS): o número do cartão e o CVV NÃO passam mais pelo
+    // nosso servidor. O navegador gera um token direto no Pagar.me (com a
+    // chave pública) e só esse token chega aqui.
+    cardToken: string;
     customer: CustomerPayload;
-    address: JsonValue;
+    address?: JsonValue;
+    paymentType?: 'credit_card' | 'debit_card'; // Suporte para crédito ou débito
+    installments?: number;
+}
+
+// Mesma regra do modal de pagamento — repetida aqui porque o servidor não pode
+// confiar no número de parcelas enviado pelo navegador.
+function calculateMaxInstallments(amount: number): number {
+    if (amount <= 49) return 1;
+    if (amount <= 99) return 2;
+    if (amount <= 199) return 3;
+    if (amount <= 249) return 4;
+    if (amount <= 299) return 5;
+    if (amount <= 349) return 6;
+    if (amount <= 399) return 7;
+    if (amount <= 449) return 8;
+    if (amount <= 499) return 9;
+    return 10;
+}
+
+/** SEGURANÇA: validação dos dados do cliente no servidor. */
+function validateCustomer(customer: Partial<CustomerPayload> | undefined) {
+    if (!customer || typeof customer !== 'object') return false;
+    const { name, email, cpf, phoneArea, phoneNumber } = customer;
+
+    return (
+        typeof name === 'string' &&
+        name.trim().length >= 2 &&
+        name.length <= 100 &&
+        isValidEmail(email) &&
+        typeof cpf === 'string' &&
+        isValidCpf(cpf) &&
+        typeof phoneArea === 'string' &&
+        /^\d{2}$/.test(phoneArea.replace(/\D/g, '')) &&
+        typeof phoneNumber === 'string' &&
+        /^\d{8,9}$/.test(phoneNumber.replace(/\D/g, ''))
+    );
+}
+
+const PROCESSING = 'PROCESSING';
+
+/**
+ * SEGURANÇA: "trava" o pedido antes de cobrar. Só um pagamento por vez
+ * consegue passar daqui, e só se o pedido estiver aguardando pagamento.
+ * Antes o cartão podia ser cobrado várias vezes no mesmo pedido, ou em pedido
+ * já pago/cancelado. Retorna o pagarmeid anterior (ou null) se travou.
+ */
+async function claimOrderForPayment(orderId: string) {
+    // Loja fechada: pedidos não pagos são cancelados, nada pode ser cobrado.
+    if (!(await getLojaAberta())) return { ok: false as const };
+
+    const order = await prisma.order.findUnique({ where: { id: orderId } });
+    if (!order || order.status !== 'pay_pending') return { ok: false as const };
+    if (order.pagarmeid === PROCESSING) return { ok: false as const };
+
+    const claimed = await prisma.order.updateMany({
+        where: {
+            id: orderId,
+            status: 'pay_pending',
+            OR: [{ pagarmeid: null }, { pagarmeid: { not: PROCESSING } }],
+        },
+        data: { pagarmeid: PROCESSING },
+    });
+    if (claimed.count === 0) return { ok: false as const };
+
+    return { ok: true as const, order, previousCharge: order.pagarmeid };
+}
+
+async function releaseOrder(orderId: string, value: string | null) {
+    await prisma.order
+        .updateMany({
+            where: { id: orderId, pagarmeid: PROCESSING },
+            data: { pagarmeid: value },
+        })
+        .catch(() => {});
+}
+
+/** Cancela uma cobrança anterior (ex.: Pix gerado antes) para evitar pagamento em dobro. */
+async function cancelCharge(chargeId: string | null, authHeader: string) {
+    if (!chargeId || chargeId === PROCESSING) return;
+    try {
+        await fetch(
+            `https://api.pagar.me/core/v5/charges/${encodeURIComponent(chargeId)}`,
+            { method: 'DELETE', headers: { Authorization: authHeader } },
+        );
+    } catch (err) {
+        console.error('Erro ao cancelar cobrança anterior:', err);
+    }
 }
 
 export async function createOrder({
@@ -43,7 +144,46 @@ export async function createOrder({
     customer: CustomerPayload;
     address: JsonValue;
 }) {
-    const getCart = await verifyToken({ token: cartjwt });
+    if (!(await getLojaAberta())) {
+        return {
+            success: false,
+            error: 'A loja está fechada no momento. Tente novamente mais tarde.',
+            status: 423,
+        };
+    }
+
+    // SEGURANÇA: limita criação de pedidos (cada pedido manda e-mails/push).
+    if (!(await rateLimitByIp('create-order', 10, 60 * 60 * 1000))) {
+        return {
+            success: false,
+            error: 'Muitos pedidos em pouco tempo. Tente mais tarde.',
+            status: 429,
+        };
+    }
+
+    if (!validateCustomer(customer)) {
+        return {
+            success: false,
+            error: 'Dados do cliente inválidos.',
+            status: 400,
+        };
+    }
+
+    // SEGURANÇA: endereço precisa ser um objeto pequeno (era salvo como veio).
+    if (
+        !address ||
+        typeof address !== 'object' ||
+        Array.isArray(address) ||
+        JSON.stringify(address).length > 2000
+    ) {
+        return {
+            success: false,
+            error: 'Endereço inválido.',
+            status: 400,
+        };
+    }
+
+    const getCart = await verifyToken({ token: cartjwt, typ: 'cart' });
     if (!getCart.success) {
         return {
             success: false,
@@ -52,11 +192,8 @@ export async function createOrder({
         };
     }
 
-    const cartData = (getCart.data as any).cart as Array<{
-        productId: string;
-        quantity: number;
-        id: string;
-    }>;
+    // SEGURANÇA: revalida itens/quantidades mesmo vindo de um token assinado.
+    const cartData = normalizeCart((getCart.data as any).cart);
 
     if (!cartData || cartData.length === 0) {
         return {
@@ -66,11 +203,9 @@ export async function createOrder({
         };
     }
 
-    let totalAmountInCents = 0;
-    let totalAmountInCentsCard = 0;
-    const orderItemsForPagarme = [];
+    let totalAmountInCents = 0; // Valor à vista (Pix / Base) -> usando prices.price
+    let totalAmountInCentsCard = 0; // Valor com acréscimo (Cartão) -> usando prices.promo
     const orderItemsForDb = [];
-    const purchasedProductIds: string[] = [];
 
     for (const item of cartData) {
         const productRes = await getProductInfo(item.productId);
@@ -84,41 +219,42 @@ export async function createOrder({
         }
 
         const product = productRes.data;
+
+        // SEGURANÇA: confere estoque no momento do pedido.
+        if (item.quantity > product.estoque) {
+            return {
+                success: false,
+                error: `Estoque insuficiente para ${product.productName}.`,
+                status: 409,
+            };
+        }
+
         const prices = product.prices as { promo: number; price: number };
 
+        // price = valor padrão (Pix)
         const unitPriceInCents = Math.round(prices.price * 100);
-        const itemTotal = unitPriceInCents * item.quantity;
-        totalAmountInCents += itemTotal;
+        totalAmountInCents += unitPriceInCents * item.quantity;
 
+        // promo = valor do cartão (com acréscimo)
         const unitPriceInCentsCard = Math.round(prices.promo * 100);
-        const itemTotalCard = unitPriceInCentsCard * item.quantity;
-        totalAmountInCentsCard += itemTotalCard;
-
-        orderItemsForPagarme.push({
-            amount: unitPriceInCents,
-            amountCard: totalAmountInCentsCard,
-            description: product.productName,
-            quantity: item.quantity,
-            code: product.code || product.id,
-        });
+        totalAmountInCentsCard += unitPriceInCentsCard * item.quantity;
 
         orderItemsForDb.push({
             productId: product.id,
             quantity: item.quantity,
             unitPrice: prices.price,
         });
-
-        purchasedProductIds.push(item.productId);
     }
 
     const cleanCpf = customer.cpf.replace(/\D/g, '');
 
     const dbOrder = await prisma.order.create({
         data: {
+            customerNumber: String(customer.formatedPhone).slice(0, 30),
             status: 'pending',
             totalAmount: totalAmountInCents / 100,
             totalAmountCard: totalAmountInCentsCard / 100,
-            customerName: customer.name,
+            customerName: customer.name.trim(),
             customerEmail: customer.email,
             customerCpf: cleanCpf,
             items: orderItemsForDb,
@@ -138,8 +274,15 @@ export async function createOrder({
             }),
             title: 'Pedido criado',
             to: dbOrder.customerEmail,
-        })
-    ])
+        }),
+        sendEmail({
+            message: NewOrder({
+                id: dbOrder.id,
+            }),
+            to: process.env.LOJA_EMAIL!,
+            title: 'Novo pedido!',
+        }),
+    ]);
 
     return {
         status: 200,
@@ -151,19 +294,55 @@ export async function createOrder({
 }
 
 export async function processCardPaymentAction(payload: PaymentPayload) {
-    try {
-        const { cartjwt, card, customer } = payload;
+    const {
+        cartjwt,
+        cardToken,
+        customer,
+        paymentType = 'credit_card',
+        installments = 1,
+    } = payload ?? ({} as PaymentPayload);
 
+    if (
+        typeof cartjwt !== 'string' ||
+        typeof cardToken !== 'string' ||
+        !/^token_[\w-]{1,100}$/.test(cardToken) ||
+        !['credit_card', 'debit_card'].includes(paymentType) ||
+        !Number.isInteger(installments) ||
+        installments < 1
+    ) {
+        return { success: false, error: 'Dados de pagamento inválidos.' };
+    }
+
+    if (!(await rateLimitByIp('card-payment', 10, 15 * 60 * 1000))) {
+        return {
+            success: false,
+            error: 'Muitas tentativas. Tente novamente mais tarde.',
+        };
+    }
+
+    const secretKey = process.env.PAGARME_SECRET_KEY;
+    if (!secretKey) {
+        return {
+            success: false,
+            error: 'Pagamento indisponível no momento.',
+        };
+    }
+    const authHeader = `Basic ${Buffer.from(`${secretKey}:`).toString('base64')}`;
+
+    // SEGURANÇA: só cobra pedido em "aguardando pagamento" e um por vez.
+    const claim = await claimOrderForPayment(cartjwt);
+    if (!claim.ok) {
+        return {
+            success: false,
+            status: 409,
+            error: 'Este pedido não está disponível para pagamento.',
+        };
+    }
+    const dbOrder = claim.order;
+
+    try {
         let totalAmountInCents = 0;
         const orderItemsForPagarme = [];
-        const orderItemsForDb = [];
-        const purchasedProductIds: string[] = [];
-
-        
-        const dbOrder = await prisma.order.findUnique({
-            where: { id: cartjwt }
-        });
-        if (!dbOrder) return { success: false, status: 404 }
 
         const cartData = dbOrder.items as Array<{
             productId: string;
@@ -175,6 +354,7 @@ export async function processCardPaymentAction(payload: PaymentPayload) {
             const productRes = await getProductInfo(item.productId);
 
             if (!productRes.success || !productRes.data) {
+                await releaseOrder(dbOrder.id, claim.previousCharge);
                 return {
                     success: false,
                     error: `Produto não encontrado ou indisponível (ID: ${item.productId}).`,
@@ -184,9 +364,9 @@ export async function processCardPaymentAction(payload: PaymentPayload) {
             const product = productRes.data;
             const prices = product.prices as { promo: number; price: number };
 
+            // Para cartão (crédito/débito), usamos o valor `promo` (com acréscimo)
             const unitPriceInCents = Math.round(prices.promo * 100);
-            const itemTotal = unitPriceInCents * item.quantity;
-            totalAmountInCents += itemTotal;
+            totalAmountInCents += unitPriceInCents * item.quantity;
 
             orderItemsForPagarme.push({
                 amount: unitPriceInCents,
@@ -194,31 +374,39 @@ export async function processCardPaymentAction(payload: PaymentPayload) {
                 quantity: item.quantity,
                 code: product.code || product.id,
             });
-
-            orderItemsForDb.push({
-                productId: product.id,
-                quantity: item.quantity,
-                unitPrice: prices.promo,
-            });
-
-            purchasedProductIds.push(item.productId);
         }
 
-        const cleanCpf = customer.cpf.replace(/\D/g, '');
+        const shippingAmountInCents = Math.round(
+            Number(dbOrder.shipping) * 100,
+        );
 
-        const secretKey = process.env.PAGARME_SECRET_KEY;
-        if (!secretKey) {
+        if (
+            !Number.isFinite(shippingAmountInCents) ||
+            shippingAmountInCents < 0
+        ) {
+            await releaseOrder(dbOrder.id, claim.previousCharge);
             return {
                 success: false,
-                error: 'Chave PAGARME_SECRET_KEY não configurada no .env.local',
+                error: 'Valor de frete inválido.',
             };
         }
 
-        const authHeader = `Basic ${Buffer.from(`${secretKey}:`).toString('base64')}`;
-        const cleanCardNumber = card.number.replace(/\D/g, '');
-        const cleanCvv = card.cvv.replace(/\D/g, '');
+        // SEGURANÇA: parcelas limitadas pelo valor, calculado no servidor.
+        const maxInstallments = calculateMaxInstallments(
+            (totalAmountInCents + shippingAmountInCents) / 100,
+        );
+        const safeInstallments =
+            paymentType === 'debit_card'
+                ? 1
+                : Math.min(installments, maxInstallments);
 
-        // Requisição para a API v5 do Pagar.me
+        // SEGURANÇA: nome/e-mail/CPF vêm do pedido salvo, não do navegador.
+        const phoneArea = String(customer?.phoneArea ?? '').replace(/\D/g, '');
+        const phoneNumber = String(customer?.phoneNumber ?? '').replace(
+            /\D/g,
+            '',
+        );
+
         const response = await fetch('https://api.pagar.me/core/v5/orders', {
             method: 'POST',
             headers: {
@@ -232,51 +420,40 @@ export async function processCardPaymentAction(payload: PaymentPayload) {
                     order_id: dbOrder.id,
                 },
                 customer: {
-                    name: customer.name,
-                    email: customer.email,
+                    name: dbOrder.customerName,
+                    email: dbOrder.customerEmail,
                     type: 'individual',
-                    document: cleanCpf,
+                    document: dbOrder.customerCpf,
                     phones: {
                         mobile_phone: {
                             country_code: '55',
-                            area_code: customer.phoneArea.replace(/\D/g, ''),
-                            number: customer.phoneNumber.replace(/\D/g, ''),
+                            area_code: phoneArea,
+                            number: phoneNumber,
                         },
                     },
                 },
                 shipping: {
-                    amount: 0,
+                    amount: shippingAmountInCents,
                     description: 'Entrega Padrão',
-                    recipient_name: customer.name,
-                    recipient_phone: customer.phoneNumber.replace(/\D/g, ''),
+                    recipient_name: dbOrder.customerName,
+                    recipient_phone: phoneNumber,
                     address: {
-                        line_1: 'Rua das Flores, 123',
-                        zip_code: '01001000',
-                        city: 'São Paulo',
-                        state: 'SP',
+                        line_1: `${(dbOrder.address as any)?.street}, ${(dbOrder.address as any)?.number}`,
+                        zip_code: '55870000',
+                        city: 'Timbaúba',
+                        state: 'PE',
                         country: 'BR',
                     },
                 },
                 payments: [
                     {
-                        payment_method: 'credit_card',
-                        credit_card: {
-                            installments: 1,
+                        payment_method: paymentType,
+                        [paymentType === 'debit_card'
+                            ? 'debit_card'
+                            : 'credit_card']: {
+                            installments: safeInstallments,
                             statement_descriptor: 'PAULO CONST',
-                            card: {
-                                number: cleanCardNumber,
-                                holder_name: card.holderName
-                                    .toUpperCase()
-                                    .trim(),
-                                exp_month: parseInt(card.expMonth, 10),
-                                exp_year: parseInt(
-                                    card.expYear.length === 2
-                                        ? `20${card.expYear}`
-                                        : card.expYear,
-                                    10,
-                                ),
-                                cvv: cleanCvv,
-                            },
+                            card_token: cardToken,
                         },
                     },
                 ],
@@ -284,110 +461,44 @@ export async function processCardPaymentAction(payload: PaymentPayload) {
         });
 
         const data = await response.json();
+        const charge = data?.charges?.[0];
 
-        if (!response.ok) {
-            console.error('Erro de API no Pagar.me:', data);
+        if (!response.ok || data?.status === 'failed' || !charge?.id) {
+            console.error('Erro de API no Pagar.me:', data?.errors ?? data?.status);
+            await releaseOrder(dbOrder.id, claim.previousCharge);
             return {
                 success: false,
                 error:
                     data?.errors?.[0]?.message ||
                     data?.message ||
+                    charge?.last_transaction?.acquirer_message ||
                     'Erro ao processar pagamento.',
             };
         }
 
-        const remainingCartItems = cartData.filter(
-            (item) => !purchasedProductIds.includes(item.productId),
-        );
+        // Guarda o id da cobrança (usado no estorno ao cancelar) e cancela um
+        // Pix gerado antes para o mesmo pedido, evitando pagamento em dobro.
+        await prisma.order.update({
+            where: { id: dbOrder.id },
+            data: { pagarmeid: charge.id },
+        });
+        await cancelCharge(claim.previousCharge, authHeader);
 
-        const jwtSecret = process.env.JWT_SECRET;
-        if (jwtSecret) {
-            try {
-                const session = await getSession();
-
-                if (session && session.success && session.data) {
-                    const sessionData = session.data as { email: string };
-                    const userEmail = sessionData.email;
-
-                    await prisma.$transaction(async (tx) => {
-                        if (remainingCartItems.length === 0) {
-                            await tx.clientCart.deleteMany({
-                                where: { userEmail },
-                            });
-                            return;
-                        }
-
-                        const updatedProductIds = remainingCartItems.map(
-                            (item) => item.productId,
-                        );
-                        await tx.clientCart.deleteMany({
-                            where: {
-                                userEmail,
-                                productId: { notIn: updatedProductIds },
-                            },
-                        });
-
-                        for (const item of remainingCartItems) {
-                            const existingItem = await tx.clientCart.findFirst({
-                                where: {
-                                    userEmail,
-                                    productId: item.productId,
-                                },
-                            });
-
-                            if (existingItem) {
-                                await tx.clientCart.update({
-                                    where: { id: existingItem.id },
-                                    data: { quantity: item.quantity },
-                                });
-                            } else {
-                                await tx.clientCart.create({
-                                    data: {
-                                        productId: item.productId,
-                                        quantity: item.quantity,
-                                        userEmail,
-                                    },
-                                });
-                            }
-                        }
-                    });
-                } else {
-                    const cookieStore = await cookies();
-
-                    if (remainingCartItems.length === 0) {
-                        cookieStore.delete('cart');
-                    } else {
-                        const signedCart = jwt.sign(
-                            { cart: remainingCartItems },
-                            jwtSecret,
-                            {
-                                expiresIn: '15m',
-                            },
-                        );
-
-                        cookieStore.set({
-                            name: 'cart',
-                            value: signedCart,
-                            httpOnly: true,
-                            secure: process.env.NODE_ENV === 'production',
-                            path: '/',
-                            maxAge: 60 * 15,
-                        });
-                    }
-                }
-            } catch (cartError) {
-                console.error(
-                    'Erro ao atualizar o carrinho após o pagamento:',
-                    cartError,
-                );
-            }
+        try {
+            await removePurchasedFromCart(
+                cartData.map((item) => item.productId),
+            );
+        } catch (cartError) {
+            console.error(
+                'Erro ao atualizar o carrinho após o pagamento:',
+                cartError,
+            );
         }
 
         await sendEmail({
             message: OrderStatus({
-                diffMessage:
-                    'Confirme o Pagamento do seu pedido: ',
-                name: payload.customer.name,
+                diffMessage: 'Confirme o Pagamento do seu pedido: ',
+                name: dbOrder.customerName,
                 token: dbOrder.cancelKey,
                 id: dbOrder.id,
             }),
@@ -405,8 +516,261 @@ export async function processCardPaymentAction(payload: PaymentPayload) {
         };
     } catch (error: any) {
         console.error('Erro de conexão na Server Action:', error);
+        await releaseOrder(dbOrder.id, claim.previousCharge);
         return {
             success: false,
+            error: 'Falha na comunicação com o servidor de pagamentos.',
+        };
+    }
+}
+
+/** Remove do carrinho do usuário os produtos que acabaram de ser comprados. */
+async function removePurchasedFromCart(purchasedProductIds: string[]) {
+    const session = await getSession();
+    if (session && session.success && session.data) {
+        const userEmail = (session.data as { email: string }).email;
+        await prisma.clientCart.deleteMany({
+            where: { userEmail, productId: { in: purchasedProductIds } },
+        });
+        return;
+    }
+
+    const cookieStore = await cookies();
+    const cartToken = cookieStore.get('cart');
+    if (!cartToken) return;
+
+    const result = await verifyToken({ token: cartToken.value, typ: 'cart' });
+    const current = result.success
+        ? (normalizeCart((result.data as any).cart) ?? [])
+        : [];
+    const remaining = current.filter(
+        (item) => !purchasedProductIds.includes(item.productId),
+    );
+
+    if (remaining.length === 0) {
+        cookieStore.delete('cart');
+        return;
+    }
+
+    cookieStore.set({
+        name: 'cart',
+        value: signToken({ cart: remaining }, 'cart', '15m'),
+        httpOnly: true,
+        secure: process.env.NODE_ENV === 'production',
+        sameSite: 'lax',
+        path: '/',
+        maxAge: 60 * 15,
+    });
+}
+
+export async function processPixPaymentAction(payload: PixPaymentPayload) {
+    const { cartjwt, customer } = payload ?? ({} as PixPaymentPayload);
+    if (typeof cartjwt !== 'string') {
+        return { success: false, status: 400, error: 'Pedido inválido.' };
+    }
+
+    if (!(await rateLimitByIp('pix-payment', 10, 15 * 60 * 1000))) {
+        return {
+            success: false,
+            status: 429,
+            error: 'Muitas tentativas. Tente novamente mais tarde.',
+        };
+    }
+
+    const secretKey = process.env.PAGARME_SECRET_KEY;
+    if (!secretKey) {
+        return {
+            success: false,
+            status: 500,
+            error: 'Pagamento indisponível no momento.',
+        };
+    }
+    const authHeader = `Basic ${Buffer.from(`${secretKey}:`).toString('base64')}`;
+
+    // SEGURANÇA: mesma trava do cartão (um pagamento por vez, só em pay_pending).
+    const claim = await claimOrderForPayment(cartjwt);
+    if (!claim.ok) {
+        return {
+            success: false,
+            status: 409,
+            error: 'Este pedido não está mais pendente.',
+        };
+    }
+    const dbOrder = claim.order;
+
+    try {
+        const cartData = dbOrder.items as Array<{
+            productId: string;
+            quantity: number;
+        }>;
+
+        if (!cartData || cartData.length === 0) {
+            await releaseOrder(dbOrder.id, claim.previousCharge);
+            return {
+                success: false,
+                status: 400,
+                error: 'O pedido não possui produtos.',
+            };
+        }
+
+        const orderItemsForPagarme = [];
+
+        for (const item of cartData) {
+            const productRes = await getProductInfo(item.productId);
+
+            if (!productRes.success || !productRes.data) {
+                await releaseOrder(dbOrder.id, claim.previousCharge);
+                return {
+                    success: false,
+                    status: 409,
+                    error: `Produto não encontrado ou indisponível: ${item.productId}`,
+                };
+            }
+
+            const product = productRes.data;
+            const prices = product.prices as { promo: number; price: number };
+
+            // Pix usa o valor normal `price` (sem acréscimo)
+            const unitPriceInCents = Math.round(prices.price * 100);
+
+            orderItemsForPagarme.push({
+                amount: unitPriceInCents,
+                description: product.productName,
+                quantity: item.quantity,
+                code: product.code || product.id,
+            });
+        }
+
+        const shippingAmountInCents = Math.round(
+            Number(dbOrder.shipping) * 100,
+        );
+
+        if (
+            !Number.isFinite(shippingAmountInCents) ||
+            shippingAmountInCents < 0
+        ) {
+            await releaseOrder(dbOrder.id, claim.previousCharge);
+            return {
+                success: false,
+                error: 'Valor de frete inválido.',
+            };
+        }
+
+        const cleanAreaCode = String(customer?.phoneArea ?? '').replace(
+            /\D/g,
+            '',
+        );
+        const cleanPhone = String(customer?.phoneNumber ?? '').replace(
+            /\D/g,
+            '',
+        );
+
+        const response = await fetch('https://api.pagar.me/core/v5/orders', {
+            method: 'POST',
+            headers: {
+                Authorization: authHeader,
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({
+                code: dbOrder.id,
+                items: orderItemsForPagarme,
+                metadata: {
+                    order_id: dbOrder.id,
+                },
+                // SEGURANÇA: dados do cliente vêm do pedido salvo.
+                customer: {
+                    name: dbOrder.customerName,
+                    email: dbOrder.customerEmail,
+                    type: 'individual',
+                    document: dbOrder.customerCpf,
+                    phones: {
+                        mobile_phone: {
+                            country_code: '55',
+                            area_code: cleanAreaCode,
+                            number: cleanPhone,
+                        },
+                    },
+                },
+                shipping: {
+                    amount: shippingAmountInCents,
+                    description: 'Entrega Padrão',
+                    recipient_name: dbOrder.customerName,
+                    recipient_phone: cleanPhone,
+                    address: {
+                        line_1: 'Rua das Flores, 123',
+                        zip_code: '01001000',
+                        city: 'São Paulo',
+                        state: 'SP',
+                        country: 'BR',
+                    },
+                },
+                payments: [
+                    {
+                        payment_method: 'pix',
+                        pix: {
+                            expires_in: 3600,
+                        },
+                    },
+                ],
+                closed: true,
+            }),
+        });
+
+        const data = await response.json();
+
+        if (!response.ok) {
+            console.error('Erro de API no Pagar.me:', data?.errors ?? data);
+            await releaseOrder(dbOrder.id, claim.previousCharge);
+            return {
+                success: false,
+                status: response.status,
+                error:
+                    data?.errors?.[0]?.message ||
+                    data?.message ||
+                    'Erro ao gerar pagamento Pix.',
+            };
+        }
+
+        const charge = data.charges?.[0];
+        const transaction = charge?.last_transaction;
+
+        if (!transaction?.qr_code) {
+            await releaseOrder(dbOrder.id, claim.previousCharge);
+            return {
+                success: false,
+                status: 502,
+                error: 'Não foi possível obter o QR Code Pix.',
+                data: { gatewayId: data.id, chargeId: charge?.id },
+            };
+        }
+
+        // Guarda a cobrança nova e cancela um Pix anterior do mesmo pedido,
+        // para que só um QR Code fique pagável (evita pagamento em dobro).
+        await prisma.order.update({
+            where: { id: dbOrder.id },
+            data: { pagarmeid: charge.id },
+        });
+        await cancelCharge(claim.previousCharge, authHeader);
+
+        return {
+            success: true,
+            data: {
+                orderId: dbOrder.id,
+                gatewayId: data.id,
+                chargeId: charge.id,
+                status: data.status,
+                chargeStatus: charge.status,
+                qrCode: transaction.qr_code,
+                qrCodeUrl: transaction.qr_code_url,
+                expiresAt: transaction.expires_at,
+            },
+        };
+    } catch (error) {
+        console.error('Erro ao processar pagamento Pix:', error);
+        await releaseOrder(dbOrder.id, claim.previousCharge);
+        return {
+            success: false,
+            status: 500,
             error: 'Falha na comunicação com o servidor de pagamentos.',
         };
     }

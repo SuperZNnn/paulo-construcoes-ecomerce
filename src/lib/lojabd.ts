@@ -1,4 +1,7 @@
-'use server';
+// SEGURANÇA: era 'use server' — QueryDatabase/QueryBarCode viravam endpoints
+// públicos que aceitavam até o parâmetro `token` vindo do navegador.
+// O componente cliente agora usa src/actions/products.ts.
+import 'server-only';
 
 import axios, { AxiosError } from 'axios';
 import { prisma } from './prisma';
@@ -25,7 +28,9 @@ export async function QueryDatabase({
 
     try {
         const response = await axios.get(
-            `${process.env.BD_URL}/produtos-consulta?descricao=${key}`,
+            // SEGURANÇA: encodeURIComponent impede injetar outros parâmetros
+            // na API interna (ex.: key = "x&outro=valor").
+            `${process.env.BD_URL}/produtos-consulta?descricao=${encodeURIComponent(key)}`,
             {
                 headers: {
                     Authorization: `Bearer ${getToken}`,
@@ -80,7 +85,7 @@ export async function QueryBarCode({
 
     try {
         const response = await axios.get(
-            `${process.env.BD_URL}/produtos-consulta?codbarra=${key}`,
+            `${process.env.BD_URL}/produtos-consulta?codbarra=${encodeURIComponent(key)}`,
             {
                 headers: {
                     Authorization: `Bearer ${getToken}`,
@@ -104,7 +109,8 @@ export async function QueryBarCode({
                 };
             }
 
-            return await QueryDatabase({ key, token: newToken, retry: true });
+            // Correção: aqui chamava QueryDatabase (busca por descrição) por engano.
+            return await QueryBarCode({ key, token: newToken, retry: true });
         }
 
         return {
@@ -144,22 +150,35 @@ const getNewToken = async (): Promise<string | null> => {
 };
 
 /**
- * Recebe a descrição de um produto, testa contra as regras de Regex do banco
- * e retorna a imageKey correspondente (dando um console.log no processo).
+ * Retorna a URL assinada da imagem de um produto:
+ *  1. Se o codbarra tiver imagem própria (ProductImage), usa 'product/(key)';
+ *  2. Senão, testa a descrição contra as regras de pattern ('patterns/(key)').
  */
 export async function getProductImageKey(
+    codbarra: string | null | undefined,
     descricaoProduto: string,
 ): Promise<string> {
-    // 1. Normaliza a descrição do produto para maiúsculas (com segurança caso venha null/undefined)
-    const descricaoLimpa = (descricaoProduto || '').toUpperCase();
+    if (codbarra) {
+        const ownImage = await prisma.productImage.findUnique({
+            where: { codbarra: String(codbarra) },
+        });
+        if (ownImage) {
+            const signedUrl = await getSignedImage(
+                `product/${ownImage.imageKey}`,
+                true,
+            );
+            return signedUrl!;
+        }
+    }
+
+    const descricaoLimpa = (descricaoProduto || '').toUpperCase().trim();
 
     if (!descricaoLimpa) {
         return '/images/default_product.png';
     }
 
-    // 2. Busca as regras ordenadas por maior prioridade e mais recentes primeiro
     const regras = await prisma.productImageRule.findMany({
-        orderBy: [{ priority: 'desc' }, { createdAt: 'desc' }],
+        orderBy: [{ priority: 'desc' }, { pattern: 'asc' }],
     });
 
     for (const regra of regras) {
@@ -170,8 +189,15 @@ export async function getProductImageKey(
 
         try {
             if (patternOriginal.includes('*')) {
-                const regex = new RegExp(patternOriginal, 'i');
-                if (regex.test(descricaoLimpa)) {
+                const regexSafePattern = patternOriginal
+                    .replace(/[.+?^${}()|[\]\\]/g, '\\$&')
+                    .replace(/\*/g, '.*');
+
+                const regex = new RegExp(regexSafePattern, 'i');
+                const matchRegex = regex.test(descricaoLimpa);
+
+                if (matchRegex) {
+                    console.log(`✅ MATCH POR REGEX na regra: ${patternUpper}`);
                     const signedUrl = await getSignedImage(
                         `patterns/${regra.imageKey}`,
                         true,
@@ -180,8 +206,6 @@ export async function getProductImageKey(
                 }
             } else {
                 const palavras = patternUpper.split(/\s+/).filter(Boolean);
-
-                // Verifica se TODAS as palavras do pattern aparecem na descrição (em qualquer ordem)
                 const todasAsPalavrasPresentes = palavras.every((palavra) =>
                     descricaoLimpa.includes(palavra),
                 );
@@ -195,7 +219,7 @@ export async function getProductImageKey(
                 }
             }
         } catch (e) {
-            // Fallback ultra-seguro caso ocorra qualquer erro
+            console.error(`❌ ERRO na regra ${patternUpper}:`, e);
             if (descricaoLimpa.includes(patternUpper)) {
                 const signedUrl = await getSignedImage(
                     `patterns/${regra.imageKey}`,
