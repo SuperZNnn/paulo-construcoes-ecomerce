@@ -279,7 +279,7 @@ export async function createOrder({
             message: NewOrder({
                 id: dbOrder.id,
             }),
-            to: process.env.LOJA_EMAIL!,
+            toLoja: true,
             title: 'Novo pedido!',
         }),
     ]);

@@ -4,7 +4,7 @@ const tls = {
     rejectUnauthorized: process.env.NODE_ENV !== 'production' ? false : true,
 };
 
-// Conta usada para os e-mails enviados aos clientes.
+// Conta da loja (SMTP_USER): usada para os e-mails enviados aos clientes.
 const clientTransporter = nodemailer.createTransport({
     service: 'gmail',
     auth: {
@@ -14,46 +14,51 @@ const clientTransporter = nodemailer.createTransport({
     tls,
 });
 
-// Conta usada para as notificações enviadas para a loja (LOJA_EMAIL).
-const hasDevAccount =
-    !!process.env.SMTP_DEV_USER && !!process.env.SMTP_DEV_PASSWORD;
+// Conta dev (SMTP_DEV_USER): usada para as notificações enviadas à loja.
+const storeTransporter = nodemailer.createTransport({
+    service: 'gmail',
+    auth: {
+        user: process.env.SMTP_DEV_USER,
+        pass: process.env.SMTP_DEV_PASSWORD,
+    },
+    tls,
+});
 
-const storeTransporter = hasDevAccount
-    ? nodemailer.createTransport({
-          service: 'gmail',
-          auth: {
-              user: process.env.SMTP_DEV_USER,
-              pass: process.env.SMTP_DEV_PASSWORD,
-          },
-          tls,
-      })
-    : clientTransporter;
-
-const isStoreEmail = (to: string) =>
-    !!process.env.LOJA_EMAIL &&
-    to.trim().toLowerCase() === process.env.LOJA_EMAIL.trim().toLowerCase();
+type SendEmailParams = {
+    message: string;
+    title: string;
+} & (
+    | {
+          /** true: envia para a loja (LOJA_EMAIL) usando a conta dev. */
+          toLoja: true;
+          /** Opcional: por padrão vai para LOJA_EMAIL. */
+          to?: string;
+      }
+    | {
+          /** false/indefinido: envia para o cliente usando o SMTP da loja. */
+          toLoja?: false;
+          to: string;
+      }
+);
 
 export const sendEmail = async ({
     message,
     title,
     to,
-}: {
-    message: string;
-    title: string;
-    to: string;
-}) => {
+    toLoja,
+}: SendEmailParams) => {
     try {
-        const toStore = isStoreEmail(to);
+        const transporter = toLoja ? storeTransporter : clientTransporter;
+        const fromUser = toLoja
+            ? process.env.SMTP_DEV_USER
+            : process.env.SMTP_USER;
+        const recipient = toLoja ? (to ?? process.env.LOJA_EMAIL) : to;
 
-        const transporter = toStore ? storeTransporter : clientTransporter;
-        const fromUser =
-            toStore && hasDevAccount
-                ? process.env.SMTP_DEV_USER
-                : process.env.SMTP_USER;
+        if (!recipient) throw new Error('Destinatário do e-mail não definido.');
 
         await transporter.sendMail({
             from: `"Paulo Construções <${fromUser}>"`,
-            to,
+            to: recipient,
             subject: title,
             html: message,
         });

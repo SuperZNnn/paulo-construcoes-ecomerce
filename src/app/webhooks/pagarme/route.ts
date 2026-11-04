@@ -155,7 +155,7 @@ export async function POST(request: Request) {
                             diffMessage:
                                 'ATENÇÃO! Pedido Pago, prepare os produtos!',
                         }),
-                        to: process.env.LOJA_EMAIL!,
+                        toLoja: true,
                         title: 'Pagamento Confirmado!',
                     }),
                 ]);

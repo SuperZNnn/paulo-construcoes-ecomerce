@@ -629,7 +629,7 @@ export async function CancelOrder(orderId: string, permissionKey: string) {
                     diffTitle: 'Pedido Cancelado!',
                     cancel: true,
                 }),
-                to: process.env.LOJA_EMAIL!,
+                toLoja: true,
                 title: 'Pedido cancelado pelo cliente!',
             }),
         ]);
