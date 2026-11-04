@@ -29,8 +29,8 @@ export default function MainPage() {
                     <ClientSearch />
 
                     <div className={styles.intro}>
-                        <h1>Materiais de construção em Timbaúba - PE</h1>
-                        <p>
+                        <h1 style={{ fontFamily: 'var(--font-sansation)' }}>Materiais de construção em Timbaúba - PE</h1>
+                        <p style={{ fontFamily: 'var(--font-inter)' }}>
                             Ferramentas, tintas, material elétrico, hidráulico e
                             acabamento para sua obra ou reforma. Compre online
                             ou visite a Paulo Construções na Praça Prof. José
