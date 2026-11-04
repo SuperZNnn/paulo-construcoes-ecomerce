@@ -1,3 +1,4 @@
+import type { Metadata } from 'next';
 import eStyles from '@/app/(client)/finalizarpagamento/finishpayment.module.css';
 import cStyles from '@/app/(client)/carrinho/cart.module.css';
 import { prisma } from '@/lib/prisma';
@@ -13,6 +14,12 @@ import {
 import { cookies } from 'next/headers';
 import { verifyToken } from '@/lib/tokens';
 import { formatCurrencyWithLeadingZero } from '@/utils/conveters';
+
+// SEO: página privada, não deve aparecer no Google.
+export const metadata: Metadata = {
+    title: 'Pedido',
+    robots: { index: false, follow: false },
+};
 
 export default async function ({
     searchParams,

@@ -1,6 +1,13 @@
+import type { Metadata } from 'next';
 import { prisma } from '@/lib/prisma';
 import { redirect } from 'next/navigation';
 import MonitNotificationClient from './client';
+
+// SEO: página privada, não deve aparecer no Google.
+export const metadata: Metadata = {
+    title: 'Notificações',
+    robots: { index: false, follow: false },
+};
 
 export default async function ({
     searchParams,

@@ -7,5 +7,23 @@
 }
 
 .product_roll {
-    margin-top: 10vh;
+    margin-top: 6vh;
+}
+
+/* SEO: título principal (H1) e texto local da página inicial */
+.intro {
+    margin-top: 4vh;
+    text-align: center;
+}
+
+.intro h1 {
+    font-size: 1.25rem;
+    margin-bottom: .5vh;
+}
+
+.intro p {
+    font-size: .9rem;
+    opacity: .8;
+    max-width: 640px;
+    margin: 0 auto;
 }

@@ -4,6 +4,13 @@ import './globals.css';
 import NextTopLoader from 'nextjs-toploader';
 import { ToastsCtxProvider } from '@/hooks/useToasts/useToasts';
 import { DeleteExpired } from '@/actions/auth';
+import {
+    SITE_DESCRIPTION,
+    SITE_KEYWORDS,
+    SITE_TITLE,
+    SITE_URL,
+    STORE,
+} from '@/lib/seo';
 
 const sansationFont = Sansation({
     variable: '--font-sansation',
@@ -16,25 +23,58 @@ const interFont = Inter({
     subsets: ['latin'],
 });
 
-const description = 'Paulo Construções | Sua loja de materiais de construção em Timbaúba - PE. Encontre tudo para sua obra ou reforma na Paulo Construções! Oferecemos os melhores preços em materiais do básico ao acabamento, ferramentas, tintas e utilidades. Visite nossa loja na Praça Prof. José Mendes, 54 - Timbaúba - PE ou faça seu pedido diretamente pelo aplicativo com entrega rápida e atendimento especializado.';
-
 export const metadata: Metadata = {
-    metadataBase: new URL(
-        process.env.NEXT_PUBLIC_APP_URL ?? 'http://localhost:3000',
-    ),
-    title: 'Paulo Construções',
-
-    icons: ['/images/logo.png'],
-
+    metadataBase: new URL(SITE_URL),
+    title: {
+        default: SITE_TITLE,
+        // Páginas internas: "Nome do produto | Paulo Construções"
+        template: '%s | Paulo Construções',
+    },
+    description: SITE_DESCRIPTION,
+    keywords: SITE_KEYWORDS,
+    applicationName: STORE.name,
+    authors: [{ name: STORE.name, url: SITE_URL }],
+    creator: STORE.name,
+    publisher: STORE.name,
+    category: 'Materiais de construção',
+    icons: {
+        icon: STORE.logo,
+        apple: STORE.logo,
+    },
+    formatDetection: { telephone: true, address: true, email: true },
+    robots: {
+        index: true,
+        follow: true,
+        googleBot: {
+            index: true,
+            follow: true,
+            'max-image-preview': 'large',
+            'max-snippet': -1,
+            'max-video-preview': -1,
+        },
+    },
+    // Código do Google Search Console (Configurações > Verificação de
+    // propriedade > Tag HTML). Defina GOOGLE_SITE_VERIFICATION no .env.
+    verification: process.env.GOOGLE_SITE_VERIFICATION
+        ? { google: process.env.GOOGLE_SITE_VERIFICATION }
+        : undefined,
+    other: {
+        'geo.region': 'BR-PE',
+        'geo.placename': 'Timbaúba',
+        'geo.position': `${STORE.geo.latitude};${STORE.geo.longitude}`,
+        ICBM: `${STORE.geo.latitude}, ${STORE.geo.longitude}`,
+    },
     openGraph: {
-        title: 'Paulo Construções',
-        url: process.env.NEXT_PUBLIC_APP_URL!,
-        description,
+        title: SITE_TITLE,
+        description: SITE_DESCRIPTION,
+        url: '/',
+        siteName: STORE.name,
         images: [
             {
-                url: '/images/web_thumb.jpg',
+                url: STORE.image,
                 width: 512,
                 height: 512,
+                alt: 'Paulo Construções - Materiais de Construção em Timbaúba - PE',
             },
         ],
         locale: 'pt_BR',
@@ -42,9 +82,9 @@ export const metadata: Metadata = {
     },
     twitter: {
         card: 'summary_large_image',
-        title: 'Paulo Construções',
-        description,
-        images: ['/images/web_thumb.jpg'],
+        title: SITE_TITLE,
+        description: SITE_DESCRIPTION,
+        images: [STORE.image],
     },
 };
 

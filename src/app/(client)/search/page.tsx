@@ -1,3 +1,4 @@
+import type { Metadata } from 'next';
 import ClientSearch from '@/components/MainPage/ClientSearch';
 import { getProductImageKey, QueryDatabase } from '@/lib/lojabd';
 import Image from 'next/image';
@@ -6,6 +7,20 @@ import styles from './searchpage.module.css';
 import Link from 'next/link';
 import { Suspense } from 'react';
 import { formatCurrencyWithLeadingZero } from '@/utils/conveters';
+
+// SEO: resultados de busca interna não devem ser indexados (conteúdo
+// duplicado/infinito), mas o Google pode seguir os links para os produtos.
+export async function generateMetadata({
+    searchParams,
+}: {
+    searchParams: Promise<{ query?: string }>;
+}): Promise<Metadata> {
+    const { query } = await searchParams;
+    return {
+        title: query ? `Busca: ${query}` : 'Busca',
+        robots: { index: false, follow: true },
+    };
+}
 
 export default async function SearchPage({
     searchParams,

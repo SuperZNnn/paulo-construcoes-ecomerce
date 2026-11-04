@@ -1,4 +1,4 @@
-import { redirect } from 'next/navigation';
+import { notFound } from 'next/navigation';
 import styles from './productpage.module.css';
 import Link from 'next/link';
 import Image from 'next/image';
@@ -11,6 +11,7 @@ import ProductHistory from './history';
 import type { Metadata } from 'next';
 import { cache } from 'react';
 import { isValidProductId } from '@/utils/security';
+import { absoluteUrl, jsonLdString, SITE_URL, STORE } from '@/lib/seo';
 
 // cache(): generateMetadata e a página usam o mesmo resultado na mesma
 // requisição, sem consultar a API da loja duas vezes.
@@ -30,16 +31,21 @@ export async function generateMetadata({
 }): Promise<Metadata> {
     const { codbarra } = await params;
     const prod = await getProduct(codbarra);
-    if (!prod) return { title: 'Paulo Construções' };
+    // Produto inexistente: a página responde 404 (notFound) e não é indexada.
+    if (!prod) return { robots: { index: false, follow: true } };
 
-    const name = String(prod.descricao).replace(/\*$/, '').trim();
-    const title = `Paulo Construções | ${name}`;
-    const description = `À vista: ${formatCurrencyWithLeadingZero(prod.valorminimo)} | Cartão: ${formatCurrencyWithLeadingZero(prod.valor)}`;
+    const name = cleanName(prod.descricao);
+    const marca = prod.fabricante ? ` ${String(prod.fabricante).trim()}` : '';
+    const path = `/produto/${encodeURIComponent(prod.codbarra)}`;
+    // O template do layout adiciona " | Paulo Construções" ao final.
+    const title = name;
+    const fullTitle = `${name} | Paulo Construções`;
+    const description = `Compre ${name}${marca} na Paulo Construções em Timbaúba - PE. À vista: ${formatCurrencyWithLeadingZero(prod.valorminimo)} | Cartão: ${formatCurrencyWithLeadingZero(prod.valor)}. Peça online ou retire na loja.`;
 
     // Rota fixa da própria loja (o link assinado do S3 expira e o WhatsApp
     // pode buscar a imagem depois). Ver ./og/route.ts.
     const image = {
-        url: `/produto/${encodeURIComponent(prod.codbarra)}/og`,
+        url: `${path}/og`,
         width: 512,
         height: 512,
         alt: name,
@@ -48,21 +54,94 @@ export async function generateMetadata({
     return {
         title,
         description,
+        keywords: [
+            name,
+            `${name} Timbaúba`,
+            'material de construção Timbaúba',
+            STORE.name,
+        ],
+        alternates: { canonical: path },
         openGraph: {
-            title,
+            title: fullTitle,
             description,
-            url: `/produto/${encodeURIComponent(prod.codbarra)}`,
-            siteName: 'Paulo Construções',
+            url: path,
+            siteName: STORE.name,
             type: 'website',
             locale: 'pt_BR',
             images: [image],
         },
         twitter: {
             card: 'summary',
-            title,
+            title: fullTitle,
             description,
             images: [image.url],
         },
+    };
+}
+
+const cleanName = (value: unknown) =>
+    String(value ?? '')
+        .replace(/\*$/, '')
+        .trim();
+
+/** JSON-LD de produto: permite ao Google mostrar preço e estoque na busca. */
+function productJsonLd(prod: any) {
+    const name = cleanName(prod.descricao);
+    const path = `/produto/${encodeURIComponent(prod.codbarra)}`;
+    const url = absoluteUrl(path);
+    const gtin = String(prod.codbarra);
+    // Validade do preço: 30 dias (exigido/recomendado pelo Google).
+    const priceValidUntil = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000)
+        .toISOString()
+        .slice(0, 10);
+
+    return {
+        '@context': 'https://schema.org',
+        '@graph': [
+            {
+                '@type': 'Product',
+                '@id': `${url}#produto`,
+                name,
+                description: `${name}${prod.fabricante ? ` - ${prod.fabricante}` : ''}. Disponível na Paulo Construções, loja de materiais de construção em Timbaúba - PE.`,
+                image: [absoluteUrl(`${path}/og`)],
+                sku: gtin,
+                // Códigos de barras EAN/GTIN têm 8, 12, 13 ou 14 dígitos.
+                ...(/^(\d{8}|\d{12,14})$/.test(gtin) ? { gtin } : {}),
+                ...(prod.fabricante
+                    ? {
+                          brand: {
+                              '@type': 'Brand',
+                              name: String(prod.fabricante).trim(),
+                          },
+                      }
+                    : {}),
+                offers: {
+                    '@type': 'Offer',
+                    url,
+                    priceCurrency: 'BRL',
+                    price: Number(prod.valorminimo).toFixed(2),
+                    priceValidUntil,
+                    itemCondition: 'https://schema.org/NewCondition',
+                    availability:
+                        Number(prod.qtddisponivel) > 0
+                            ? 'https://schema.org/InStock'
+                            : 'https://schema.org/OutOfStock',
+                    seller: { '@id': `${SITE_URL}/#loja` },
+                },
+            },
+            {
+                '@type': 'BreadcrumbList',
+                itemListElement: [
+                    {
+                        '@type': 'ListItem',
+                        position: 1,
+                        name: STORE.name,
+                        item: SITE_URL,
+                    },
+                    { '@type': 'ListItem', position: 2, name, item: url },
+                ],
+            },
+        ],
     };
 }
 
@@ -74,7 +153,7 @@ export default async function ProductPage({
     const { codbarra } = await params;
 
     const prod = await getProduct(codbarra);
-    if (!prod) redirect('/');
+    if (!prod) notFound();
 
     const product: Products = {
         id: `${prod.codbarra}`,
@@ -95,6 +174,13 @@ export default async function ProductPage({
 
     return (
         <section className={`flex_container`}>
+            <script
+                type='application/ld+json'
+                dangerouslySetInnerHTML={{
+                    __html: jsonLdString(productJsonLd(prod)),
+                }}
+            />
+
             <ProductHistory codbarra={codbarra} />
 
             <nav className={`${styles.info_nav} flex_container`}>

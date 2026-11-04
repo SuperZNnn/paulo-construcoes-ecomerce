@@ -1,3 +1,4 @@
+import type { Metadata } from 'next';
 import { CartData } from '@/actions/commerce';
 import { DestroySessionComp } from '@/components/Client/session';
 import { prisma } from '@/lib/prisma';
@@ -7,6 +8,12 @@ import { redirect } from 'next/navigation';
 import Countdown from './countdown';
 import styles from './cart.module.css';
 import { CartList, FinishButton } from './clientside';
+
+// SEO: página privada, não deve aparecer no Google.
+export const metadata: Metadata = {
+    title: 'Carrinho',
+    robots: { index: false, follow: false },
+};
 
 export default async function () {
     let cart: CartData[] = [];
