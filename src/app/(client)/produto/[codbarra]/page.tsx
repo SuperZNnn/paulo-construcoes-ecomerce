@@ -230,10 +230,7 @@ export default async function ProductPage({
                     </p>
 
                     <div className={styles.details}>
-                        <p>Código: {product.code}</p>
-                        {details.marca && (
-                            <p>Marca: {details.marca.toUpperCase()}</p>
-                        )}
+                        <p>Código: {product.code}</p>a
                     </div>
 
                     <div className={styles.price}>
