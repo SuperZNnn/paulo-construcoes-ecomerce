@@ -230,7 +230,7 @@ export default async function ProductPage({
                     </p>
 
                     <div className={styles.details}>
-                        <p>Código: {product.code}</p>a
+                        <p>Código: {product.code}</p>
                     </div>
 
                     <div className={styles.price}>
