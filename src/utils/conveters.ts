@@ -8,8 +8,7 @@ export function formatCurrencyWithLeadingZero(value: number | string): string {
         maximumFractionDigits: 2,
     }).format(num);
 
-    const [integer, decimal] = formatted.split(',');
-    return `R$ ${integer.padStart(2, '0')},${decimal}`;
+    return `R$ ${formatted}`;
 }
 
 export function gerarStringUrlFriendly(length: number) {
