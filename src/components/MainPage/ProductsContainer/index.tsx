@@ -48,7 +48,7 @@ export const getSignedImage = async (
 };
 
 export const CategorieMap = {
-    bestseller: { title: 'OS MAIS VENDIDOS', to: '/bestsellers' },
+    bestseller: { title: 'OFERTAS DA SEMANA', to: '/bestsellers' },
     ferramentas: { title: 'Ferramentas', to: '/categoria/ferramentas' },
     encanamento: { title: 'Encanamento', to: '/categoria/encanamento' },
     eletrica: { title: 'Eletrica', to: '/categoria/eletrica' },
@@ -104,7 +104,7 @@ const FullComponent = async ({ categorie }: { categorie: Categorie }) => {
     // então não pode ficar congelada no build.
     await connection();
 
-    // Produtos escolhidos no admin (Página inicial > Mais vendidos).
+    // Produtos escolhidos no admin (Página inicial > Ofertas da semana).
     const bestSellers = await prisma.bestSeller.findMany({
         take: MAX_PRODUCTS,
         orderBy: [{ position: 'asc' }, { createdAt: 'asc' }],
