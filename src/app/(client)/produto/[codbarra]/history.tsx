@@ -2,6 +2,9 @@
 
 import { useEffect } from 'react';
 
+/** Máximo de produtos guardados em 'Visitados Recentemente'. */
+const MAX_HISTORY = 10;
+
 interface ProductHistoryProps {
     codbarra: string;
 }
@@ -27,8 +30,8 @@ export default function ProductHistory({ codbarra }: ProductHistoryProps) {
 
             history.unshift(codbarra);
 
-            if (history.length > 6) {
-                history = history.slice(0, 6);
+            if (history.length > MAX_HISTORY) {
+                history = history.slice(0, MAX_HISTORY);
             }
 
             localStorage.setItem(STORAGE_KEY, JSON.stringify(history));

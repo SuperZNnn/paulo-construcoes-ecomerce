@@ -64,6 +64,15 @@ model ProductGroupImage {
   createdAt DateTime @default(now())
 }
 
+// Produtos escolhidos no admin para o container "Mais vendidos" da página
+// inicial (máx. 10). Ordenados por 'position' (menor aparece primeiro).
+model BestSeller {
+  id        String   @id @default(cuid())
+  codbarra  String   @unique
+  position  Int      @default(0)
+  createdAt DateTime @default(now())
+}
+
 model User {
   id                String          @id @default(cuid())
   name              String
