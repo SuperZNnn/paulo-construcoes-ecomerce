@@ -105,11 +105,20 @@ const FullComponent = async ({ categorie }: { categorie: Categorie }) => {
     });
 
     let hasChanges = false;
+    // Grupo de cada produto (vindo da API), para a imagem de grupo.
+    const groups = new Map<string, string | null>();
 
     for (const item of products) {
         const barcodeResult = (await QueryBarCode({
             key: item.code || item.id,
         })) as { success: boolean; data: any };
+
+        if (barcodeResult?.success) {
+            groups.set(
+                item.id,
+                barcodeResult.data?.produtos?.[0]?.grupo ?? null,
+            );
+        }
 
         // Integridade: antes, se a API interna caísse (erro/timeout), TODOS os
         // produtos eram reclassificados no banco a cada renderização. Agora só
@@ -139,11 +148,15 @@ const FullComponent = async ({ categorie }: { categorie: Categorie }) => {
     }
 
     // Usa a mesma regra do resto da loja: imagem própria do produto
-    // (pelo código de barras) e, se não tiver, a imagem do pattern.
+    // (pelo código de barras) > imagem do grupo > imagem do pattern.
     const mappedProducts = await Promise.all(
         products.map(async (item) => ({
             ...item,
-            image: await getProductImageKey(item.code, item.productName),
+            image: await getProductImageKey(
+                item.code,
+                item.productName,
+                groups.get(item.id),
+            ),
         })),
     );
 
@@ -201,7 +214,7 @@ export const Product = ({
                             )}
                         </p>
 
-                        <p style={{ opacity: '.8', fontSize: '.8rem' }}>
+                        <p className={styles.code}>
                             cod: {data.code}
                         </p>
                     </article>

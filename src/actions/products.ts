@@ -24,6 +24,7 @@ export async function FetchProductByBarcode(productId: string) {
         codbarra: p.codbarra,
         qtddisponivel: p.qtddisponivel,
         fabricante: p.fabricante,
+        grupo: (p.grupo as string | undefined) ?? null,
     }));
 
     return { success: true, produtos };
@@ -32,6 +33,7 @@ export async function FetchProductByBarcode(productId: string) {
 export async function FetchProductImage(
     codbarra: string | null | undefined,
     descricao: string,
+    grupo?: string | null,
 ) {
     if (typeof descricao !== 'string' || descricao.length > 300)
         return '/images/default_product.png';
@@ -41,5 +43,11 @@ export async function FetchProductImage(
             ? String(codbarra)
             : null;
 
-    return getProductImageKey(safeCode, descricao);
+    // Grupo vem do navegador: só aceita texto curto; senão consulta pela API.
+    const safeGroup =
+        grupo === null || (typeof grupo === 'string' && grupo.length <= 100)
+            ? grupo
+            : undefined;
+
+    return getProductImageKey(safeCode, descricao, safeGroup);
 }

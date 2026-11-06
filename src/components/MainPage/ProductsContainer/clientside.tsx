@@ -67,6 +67,7 @@ const ProductQuery = ({ productId }: { productId: string }) => {
                 image: await FetchProductImage(
                     resData.codbarra,
                     resData.descricao,
+                    resData.grupo,
                 ),
                 code: resData.codbarra,
                 details: {},
@@ -108,7 +109,7 @@ const ProductQuery = ({ productId }: { productId: string }) => {
                             )}
                         </p>
 
-                        <p style={{ opacity: '.8', fontSize: '.8rem' }}>
+                        <p className={styles.code}>
                             cod: {product.code}
                         </p>
                     </article>

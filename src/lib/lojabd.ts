@@ -149,14 +149,42 @@ const getNewToken = async (): Promise<string | null> => {
     }
 };
 
+/** Normaliza o nome do grupo (é assim que ele fica salvo no banco). */
+export function normalizeGroupName(grupo: unknown): string {
+    return typeof grupo === 'string' ? grupo.trim().toUpperCase() : '';
+}
+
 /**
- * Retorna a URL assinada da imagem de um produto:
- *  1. Se o codbarra tiver imagem própria (ProductImage), usa 'product/(key)';
- *  2. Senão, testa a descrição contra as regras de pattern ('patterns/(key)').
+ * Descobre o grupo do produto. Se `grupo` veio (mesmo vazio/null), usa ele;
+ * se veio `undefined`, consulta a API pelo codbarra.
+ */
+async function resolveGroup(
+    codbarra: string | null | undefined,
+    grupo: string | null | undefined,
+): Promise<string> {
+    if (grupo !== undefined) return normalizeGroupName(grupo);
+    if (!codbarra) return '';
+
+    const found = await QueryBarCode({ key: String(codbarra) }).catch(
+        () => null,
+    );
+    return normalizeGroupName(found?.data?.produtos?.[0]?.grupo);
+}
+
+/**
+ * Retorna a URL assinada da imagem de um produto, nesta ordem:
+ *  1. Imagem própria do codbarra (ProductImage)        -> 'product/(key)';
+ *  2. Imagem do grupo do produto (ProductGroupImage)   -> 'group/(key)';
+ *  3. Regras de pattern pela descrição                 -> 'patterns/(key)';
+ *  4. Imagem padrão.
+ *
+ * `grupo`: passe o campo 'grupo' da API quando já tiver o produto em mãos;
+ * se omitido, o grupo é consultado na API pelo codbarra.
  */
 export async function getProductImageKey(
     codbarra: string | null | undefined,
     descricaoProduto: string,
+    grupo?: string | null,
 ): Promise<string> {
     if (codbarra) {
         const ownImage = await prisma.productImage.findUnique({
@@ -165,6 +193,20 @@ export async function getProductImageKey(
         if (ownImage) {
             const signedUrl = await getSignedImage(
                 `product/${ownImage.imageKey}`,
+                true,
+            );
+            return signedUrl!;
+        }
+    }
+
+    const groupName = await resolveGroup(codbarra, grupo);
+    if (groupName) {
+        const groupImage = await prisma.productGroupImage.findUnique({
+            where: { grupo: groupName },
+        });
+        if (groupImage) {
+            const signedUrl = await getSignedImage(
+                `group/${groupImage.imageKey}`,
                 true,
             );
             return signedUrl!;

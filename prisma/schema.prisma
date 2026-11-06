@@ -54,6 +54,16 @@ model ProductImage {
   createdAt DateTime @default(now())
 }
 
+// Imagem de um grupo inteiro (campo 'grupo' da API, ex.: 'CAIXA'). Vale para
+// todos os produtos do grupo. Ordem: imagem própria > grupo > pattern > padrão.
+// O arquivo fica no S3 em 'group/(imageKey)'.
+model ProductGroupImage {
+  id        String   @id @default(cuid())
+  grupo     String   @unique
+  imageKey  String
+  createdAt DateTime @default(now())
+}
+
 model User {
   id                String          @id @default(cuid())
   name              String
