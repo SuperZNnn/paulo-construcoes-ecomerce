@@ -17,8 +17,13 @@ export function HistoryContainer() {
         const storage = localStorage.getItem('product_history');
         if (!storage) return;
 
-        const products = JSON.parse(storage);
-        setProducts(products);
+        try {
+            const products = JSON.parse(storage);
+            if (!Array.isArray(products) || products.length === 0) return;
+            setProducts(products.slice(0, 10));
+        } catch {
+            // localStorage corrompido: ignora o histórico.
+        }
     }, []);
 
     return (

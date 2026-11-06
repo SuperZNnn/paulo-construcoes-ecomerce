@@ -9,6 +9,10 @@ import Link from 'next/link';
 import { GetObjectCommand, S3Client } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { getProductImageKey, QueryBarCode } from '@/lib/lojabd';
+import { connection } from 'next/server';
+
+/** Máximo de produtos exibidos nos containers da página inicial. */
+export const MAX_PRODUCTS = 10;
 
 type Categorie = 'bestseller' | 'ferramentas' | 'encanamento';
 
@@ -96,69 +100,50 @@ const LoadingComponent = ({ categorie }: { categorie: Categorie }) => {
 };
 
 const FullComponent = async ({ categorie }: { categorie: Categorie }) => {
-    let products = await prisma.products.findMany({
-        take: 6,
-        where: { type: 'ferramentas' },
-        orderBy: {
-            sells: 'desc',
-        },
+    // Renderiza a cada acesso: a lista é alterada pelo admin (outro app),
+    // então não pode ficar congelada no build.
+    await connection();
+
+    // Produtos escolhidos no admin (Página inicial > Mais vendidos).
+    const bestSellers = await prisma.bestSeller.findMany({
+        take: MAX_PRODUCTS,
+        orderBy: [{ position: 'asc' }, { createdAt: 'asc' }],
     });
 
-    let hasChanges = false;
-    // Grupo de cada produto (vindo da API), para a imagem de grupo.
-    const groups = new Map<string, string | null>();
+    const results = await Promise.all(
+        bestSellers.map(async (item): Promise<Products | null> => {
+            const res = (await QueryBarCode({ key: item.codbarra }).catch(
+                () => null,
+            )) as { success: boolean; data: any } | null;
 
-    for (const item of products) {
-        const barcodeResult = (await QueryBarCode({
-            key: item.code || item.id,
-        })) as { success: boolean; data: any };
+            const produto = res?.success ? res.data?.produtos?.[0] : null;
+            if (!produto) return null;
 
-        if (barcodeResult?.success) {
-            groups.set(
-                item.id,
-                barcodeResult.data?.produtos?.[0]?.grupo ?? null,
-            );
-        }
-
-        // Integridade: antes, se a API interna caísse (erro/timeout), TODOS os
-        // produtos eram reclassificados no banco a cada renderização. Agora só
-        // altera quando a API respondeu com sucesso e o produto não existe.
-        if (
-            barcodeResult?.success &&
-            (!barcodeResult.data?.produtos ||
-                barcodeResult.data.produtos.length !== 1)
-        ) {
-            await prisma.products.update({
-                where: { id: item.id },
-                data: { type: 'encanamento' },
-            });
-
-            hasChanges = true;
-        }
-    }
-
-    if (hasChanges) {
-        products = await prisma.products.findMany({
-            take: 6,
-            where: { type: 'ferramentas' },
-            orderBy: {
-                sells: 'desc',
-            },
-        });
-    }
-
-    // Usa a mesma regra do resto da loja: imagem própria do produto
-    // (pelo código de barras) > imagem do grupo > imagem do pattern.
-    const mappedProducts = await Promise.all(
-        products.map(async (item) => ({
-            ...item,
-            image: await getProductImageKey(
-                item.code,
-                item.productName,
-                groups.get(item.id),
-            ),
-        })),
+            return {
+                id: String(produto.codItem ?? item.codbarra),
+                productName: produto.descricao,
+                slug: '',
+                estoque: 1,
+                prices: { price: produto.valorminimo },
+                // Mesma regra do resto da loja: imagem própria > grupo > pattern.
+                image: await getProductImageKey(
+                    produto.codbarra ?? item.codbarra,
+                    produto.descricao,
+                    produto.grupo ?? null,
+                ),
+                code: String(produto.codbarra ?? item.codbarra),
+                details: {},
+                type: 'ferramentas',
+                needsRestock: false,
+                sells: 0,
+            };
+        }),
     );
+
+    const mappedProducts = results.filter((p): p is Products => p !== null);
+
+    // Nada configurado no admin (ou nenhum encontrado): esconde o container.
+    if (mappedProducts.length === 0) return null;
 
     return (
         <article
