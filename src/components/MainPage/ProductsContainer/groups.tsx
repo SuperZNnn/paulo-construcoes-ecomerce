@@ -68,7 +68,7 @@ const GroupLoading = ({ grupo }: { grupo: string }) => (
         <GroupHeader grupo={grupo} />
         <section style={{ marginTop: '1vh' }} className={styles.gridContainer}>
             <div className={styles.scroller}>
-                {Array.from({ length: 6 }, (_, index) => (
+                {Array.from({ length: 10 }, (_, index) => (
                     <Product key={index} suspense />
                 ))}
             </div>
