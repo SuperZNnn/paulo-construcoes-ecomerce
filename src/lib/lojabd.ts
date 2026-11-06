@@ -121,6 +121,64 @@ export async function QueryBarCode({
     }
 }
 
+/** Produtos de um grupo (`grupo` = código ou parte do nome; até 500 por resposta). */
+export async function QueryGroup({
+    key,
+    token,
+    retry = false,
+}: {
+    key: string;
+    token?: string;
+    retry?: boolean;
+}): Promise<
+    | { success: true; data: any; status: number }
+    | { success: false; error: string; status: number }
+> {
+    let getToken = token;
+
+    if (!getToken) {
+        const find = await prisma.config.findUnique({
+            where: { secret: process.env.BD_SECRET },
+        });
+
+        getToken = find?.lojaToken;
+    }
+
+    try {
+        const response = await axios.get(
+            `${process.env.BD_URL}/produtos-consulta?grupo=${encodeURIComponent(key)}`,
+            {
+                headers: {
+                    Authorization: `Bearer ${getToken}`,
+                },
+            },
+        );
+        return { success: true, data: response.data, status: 200 };
+    } catch (err) {
+        const error = err as AxiosError;
+
+        if (error.response?.status === 401 && !retry) {
+            const newToken = await getNewToken();
+
+            if (!newToken) {
+                return {
+                    success: false,
+                    error: 'Falha ao gerar novo token de autenticação',
+                    status: 401,
+                };
+            }
+
+            return await QueryGroup({ key, token: newToken, retry: true });
+        }
+
+        return {
+            success: false,
+            error: error.message,
+            status: error.response?.status || 500,
+        };
+    }
+}
+
 const getNewToken = async (): Promise<string | null> => {
     const payload = {
         grant_type: 'client_credentials',

@@ -1,12 +1,9 @@
 import type { Metadata } from 'next';
 import ClientSearch from '@/components/MainPage/ClientSearch';
-import { getProductImageKey, QueryDatabase } from '@/lib/lojabd';
-import Image from 'next/image';
+import { QueryDatabase } from '@/lib/lojabd';
 import { redirect } from 'next/navigation';
 import styles from './searchpage.module.css';
-import Link from 'next/link';
-import { Suspense } from 'react';
-import { formatCurrencyWithLeadingZero } from '@/utils/conveters';
+import { ProductResult } from './productresult';
 
 // SEO: resultados de busca interna não devem ser indexados (conteúdo
 // duplicado/infinito), mas o Google pode seguir os links para os produtos.
@@ -63,62 +60,5 @@ export default async function SearchPage({
                 ))}
             </div>
         </section>
-    );
-}
-
-const ProductResult = ({ data }: { data: any }) => {
-    return (
-        <Link
-            href={`/produto/${data.codbarra}`}
-            className={`${styles.product} flex_container clear`}
-        >
-            <Suspense
-                fallback={
-                    <Image
-                        alt={`Carregando...`}
-                        width={64}
-                        height={64}
-                        src={'/images/default_product.png'}
-                    />
-                }
-            >
-                <ProductImageWrapper
-                    codbarra={data.codbarra}
-                    descricao={data.descricao}
-                    grupo={data.grupo ?? null}
-                />
-            </Suspense>
-
-            <div className={`${styles.info}`}>
-                <p className={styles.tt}>{data.descricao.replace(/\*$/, '')}</p>
-                <p>Código: {data.codbarra}</p>
-
-                <p style={{ fontSize: '1rem', fontWeight: 'bolder' }}>
-                    {formatCurrencyWithLeadingZero(data.valorminimo)}
-                </p>
-            </div>
-        </Link>
-    );
-};
-
-async function ProductImageWrapper({
-    codbarra,
-    descricao,
-    grupo,
-}: {
-    codbarra: string;
-    descricao: string;
-    grupo: string | null;
-}) {
-    const image = await getProductImageKey(codbarra, descricao, grupo);
-
-    return (
-        <Image
-            alt={`Produto ${descricao}`}
-            width={64}
-            height={64}
-            src={image}
-            style={{ objectFit: 'cover' }}
-        />
     );
 }

@@ -10,11 +10,40 @@ import { GetObjectCommand, S3Client } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { getProductImageKey, QueryBarCode } from '@/lib/lojabd';
 import { connection } from 'next/server';
+import { getMostrarMaisVendidos } from '@/lib/loja';
 
 /** Máximo de produtos exibidos nos containers da página inicial. */
 export const MAX_PRODUCTS = 10;
 
-type Categorie = 'bestseller' | 'ferramentas' | 'encanamento';
+type Categorie = 'bestseller' | 'maisvendidos' | 'ferramentas' | 'encanamento';
+
+/** Classe extra do container (só "Ofertas da semana" tem destaque). */
+const containerClass = (categorie: Categorie) =>
+    `${styles.container} ${categorie === 'bestseller' ? styles.bestseller : ''}`;
+
+/** Códigos de barras mais vendidos, pelo contador `sells` dos produtos. */
+async function getMaisVendidosCodes(): Promise<string[]> {
+    const products = await prisma.products.findMany({
+        where: { sells: { gt: 0 } },
+        orderBy: { sells: 'desc' },
+        take: MAX_PRODUCTS,
+        select: { code: true },
+    });
+
+    return products.map((product) => product.code);
+}
+
+/** Códigos de barras exibidos em cada container. */
+async function getContainerCodes(categorie: Categorie): Promise<string[]> {
+    if (categorie === 'maisvendidos') return getMaisVendidosCodes();
+
+    // Produtos escolhidos no admin (Página inicial > Ofertas da semana).
+    const bestSellers = await prisma.bestSeller.findMany({
+        take: MAX_PRODUCTS,
+        orderBy: [{ position: 'asc' }, { createdAt: 'asc' }],
+    });
+    return bestSellers.map((item) => item.codbarra);
+}
 
 export const getSignedImage = async (
     image: string | null,
@@ -49,6 +78,7 @@ export const getSignedImage = async (
 
 export const CategorieMap = {
     bestseller: { title: 'OFERTAS DA SEMANA', to: '/bestsellers' },
+    maisvendidos: { title: 'Mais vendidos', to: '/' },
     ferramentas: { title: 'Ferramentas', to: '/categoria/ferramentas' },
     encanamento: { title: 'Encanamento', to: '/categoria/encanamento' },
     eletrica: { title: 'Eletrica', to: '/categoria/eletrica' },
@@ -68,6 +98,13 @@ export default async function ProductsContainer({
 }: {
     categorie: Categorie;
 }) {
+    // "Mais vendidos" pode ser ocultado no admin (switch no dashboard,
+    // LOJA_TOGGLE). Checado antes do Suspense para não piscar o skeleton.
+    if (categorie === 'maisvendidos') {
+        await connection();
+        if (!(await getMostrarMaisVendidos())) return null;
+    }
+
     return (
         <Suspense fallback={<LoadingComponent categorie={categorie} />}>
             <FullComponent categorie={categorie} />
@@ -78,11 +115,10 @@ export default async function ProductsContainer({
 const LoadingComponent = ({ categorie }: { categorie: Categorie }) => {
     return (
         <article
-            className={`${styles.container} ${categorie === 'bestseller' ? styles.bestseller : ''}`}
+            className={containerClass(categorie)}
         >
             <header>
                 <h4>{CategorieMap[categorie].title}</h4>
-                <a href={CategorieMap[categorie].to}>Ver mais</a>
             </header>
 
             <section
@@ -104,14 +140,11 @@ const FullComponent = async ({ categorie }: { categorie: Categorie }) => {
     // então não pode ficar congelada no build.
     await connection();
 
-    // Produtos escolhidos no admin (Página inicial > Ofertas da semana).
-    const bestSellers = await prisma.bestSeller.findMany({
-        take: MAX_PRODUCTS,
-        orderBy: [{ position: 'asc' }, { createdAt: 'asc' }],
-    });
+    const codes = await getContainerCodes(categorie);
 
     const results = await Promise.all(
-        bestSellers.map(async (item): Promise<Products | null> => {
+        codes.map(async (codbarra): Promise<Products | null> => {
+            const item = { codbarra };
             const res = (await QueryBarCode({ key: item.codbarra }).catch(
                 () => null,
             )) as { success: boolean; data: any } | null;
@@ -147,7 +180,7 @@ const FullComponent = async ({ categorie }: { categorie: Categorie }) => {
 
     return (
         <article
-            className={`${styles.container} ${categorie === 'bestseller' ? styles.bestseller : ''}`}
+            className={containerClass(categorie)}
         >
             <header>
                 <h4>{CategorieMap[categorie].title}</h4>
