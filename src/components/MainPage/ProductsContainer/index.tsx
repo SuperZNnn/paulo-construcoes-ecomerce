@@ -126,7 +126,7 @@ const LoadingComponent = ({ categorie }: { categorie: Categorie }) => {
                 className={styles.gridContainer}
             >
                 <div className={styles.scroller}>
-                    {Array.from({ length: 6 }, (_, index) => (
+                    {Array.from({ length: 10 }, (_, index) => (
                         <Product key={index} suspense />
                     ))}
                 </div>
