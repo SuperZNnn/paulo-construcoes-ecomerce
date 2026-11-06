@@ -85,6 +85,7 @@ const ProductResult = ({ data }: { data: any }) => {
                 <ProductImageWrapper
                     codbarra={data.codbarra}
                     descricao={data.descricao}
+                    grupo={data.grupo ?? null}
                 />
             </Suspense>
 
@@ -103,11 +104,13 @@ const ProductResult = ({ data }: { data: any }) => {
 async function ProductImageWrapper({
     codbarra,
     descricao,
+    grupo,
 }: {
     codbarra: string;
     descricao: string;
+    grupo: string | null;
 }) {
-    const image = await getProductImageKey(codbarra, descricao);
+    const image = await getProductImageKey(codbarra, descricao, grupo);
 
     return (
         <Image

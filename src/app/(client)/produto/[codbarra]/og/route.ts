@@ -33,7 +33,11 @@ export async function GET(
             ? (found.data?.produtos?.[0]?.descricao ?? '')
             : '';
 
-        const imageUrl = await getProductImageKey(codbarra, descricao);
+        const grupo = found.success
+            ? (found.data?.produtos?.[0]?.grupo ?? null)
+            : null;
+
+        const imageUrl = await getProductImageKey(codbarra, descricao, grupo);
 
         // Só busca imagens do S3 (URL assinada); o resto vira a imagem padrão.
         if (!imageUrl || !imageUrl.startsWith('https://')) return defaultImage();

@@ -161,7 +161,11 @@ export default async function ProductPage({
         slug: '',
         estoque: prod.qtddisponivel,
         prices: { price: prod.valorminimo, promo: prod.valor },
-        image: await getProductImageKey(prod.codbarra, prod.descricao),
+        image: await getProductImageKey(
+            prod.codbarra,
+            prod.descricao,
+            prod.grupo ?? null,
+        ),
         code: prod.codbarra,
         type: 'abracadeiras',
         sells: 0,
