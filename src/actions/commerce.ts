@@ -5,7 +5,11 @@ import { getSession } from './auth';
 import { cookies } from 'next/headers';
 import { signToken, verifyToken } from '@/lib/tokens';
 import { randomUUID } from 'crypto';
-import { getProductImageKey, QueryBarCode } from '@/lib/lojabd';
+import {
+    getProductImageKey,
+    getProductImageKeys,
+    QueryBarCode,
+} from '@/lib/lojabd';
 import { Products } from '@/generated/prisma/client';
 import axios from 'axios';
 import { revalidatePath } from 'next/cache';
@@ -56,12 +60,16 @@ export async function verifyQuant(productId: string) {
  * Antes o updateCart salvava qualquer quantidade sem consultar o estoque.
  */
 async function checkCartStock(cart: CartData[]) {
-    for (const item of cart) {
-        const stock = await verifyQuant(item.productId);
-        if (!stock.success || !stock.data) return false;
-        if (item.quantity > stock.data.quantity) return false;
-    }
-    return true;
+    // PERFORMANCE: consultas em paralelo (antes uma de cada vez).
+    const stocks = await Promise.all(
+        cart.map((item) => verifyQuant(item.productId)),
+    );
+    return cart.every((item, i) => {
+        const stock = stocks[i];
+        return (
+            stock.success && stock.data && item.quantity <= stock.data.quantity
+        );
+    });
 }
 
 export async function EraseCookie() {
@@ -454,6 +462,60 @@ export async function getProductInfo(id: string) {
 
         data,
     };
+}
+
+/**
+ * PERFORMANCE: o carrinho chamava getProductInfo uma vez por item (uma
+ * invocação de função por produto). Agora é uma chamada para todos.
+ * Retorna um mapa id -> produto; ids sem produto vêm como null.
+ */
+export async function getProductsInfo(
+    ids: string[],
+): Promise<Record<string, Products | null>> {
+    if (!Array.isArray(ids)) return {};
+
+    const unique = [...new Set(ids)]
+        .filter((id) => typeof id === 'string')
+        .slice(0, MAX_CART_ITEMS);
+
+    const found = await Promise.all(
+        unique.map(async (id) => {
+            if (!isValidProductId(id)) return null;
+            const res = await QueryBarCode({ key: id }).catch(() => null);
+            if (!res?.success || !res.data?.produtos?.length) return null;
+            return res.data.produtos[0];
+        }),
+    );
+
+    const images = await getProductImageKeys(
+        found.map((prod) => ({
+            codbarra: prod?.codbarra ?? null,
+            descricao: prod?.descricao ?? '',
+            grupo: prod ? (prod.grupo ?? null) : null,
+        })),
+    );
+
+    const result: Record<string, Products | null> = {};
+    unique.forEach((id, i) => {
+        const prod = found[i];
+        result[id] = prod
+            ? {
+                  id: `${prod.codbarra}`,
+                  productName: prod.descricao,
+                  slug: '',
+                  estoque: prod.qtddisponivel,
+                  prices: { price: prod.valorminimo, promo: prod.valor },
+                  image: images[i],
+                  code: prod.codbarra,
+                  type: 'abracadeiras',
+                  sells: 0,
+                  details: { marca: prod.fabricante },
+                  needsRestock: false,
+              }
+            : null;
+    });
+
+    return result;
 }
 
 export async function getCartJwtCC({ cart: rawCart }: { cart: CartData[] }) {

@@ -12,6 +12,11 @@ export const metadata: Metadata = {
     alternates: { canonical: '/' },
 };
 
+// PERFORMANCE: página gerada no máximo 1x por minuto e servida do cache
+// (CDN) para todos os visitantes. Antes cada visita executava uma função
+// com dezenas de queries e chamadas à API da loja.
+export const revalidate = 60;
+
 export default function MainPage() {
     return (
         <main>

@@ -1,7 +1,7 @@
 import 'server-only';
 
 import { prisma } from '@/lib/prisma';
-import { normalizeGroupName, QueryGroup } from '@/lib/lojabd';
+import { normalizeGroupName, QueryGroupCached } from '@/lib/lojabd';
 
 /** "MATERIAL ELETRICO" -> "Material eletrico" */
 export const groupTitle = (grupo: string) =>
@@ -23,7 +23,7 @@ export async function getRankedGroupProducts(
 ): Promise<any[]> {
     if (!grupo) return [];
 
-    const found = await QueryGroup({ key: grupo }).catch(() => null);
+    const found = await QueryGroupCached({ key: grupo }).catch(() => null);
     if (!found?.success) return [];
 
     // A API filtra por "parte do nome": mantém só o grupo exato.

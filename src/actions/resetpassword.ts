@@ -1,7 +1,7 @@
 'use server';
 
 import { prisma } from '@/lib/prisma';
-import { DeleteExpired } from './auth';
+import { DeleteExpired } from '@/lib/cleanup';
 import bcrypt from 'bcrypt';
 import { sendEmail } from '@/lib/mailer';
 import { gerarStringUrlFriendly } from '@/utils/conveters';

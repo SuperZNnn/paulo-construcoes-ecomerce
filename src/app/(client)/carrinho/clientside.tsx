@@ -3,7 +3,7 @@
 import {
     CartData,
     getCartJwt,
-    getProductInfo,
+    getProductsInfo,
     updateCart,
 } from '@/actions/commerce';
 import { Products } from '@/generated/prisma/client';
@@ -32,24 +32,16 @@ export function CartList({ data }: { data: CartData[] }) {
 
             if (missingProducts.length === 0) return;
 
-            const results = await Promise.all(
-                missingProducts.map(async (item) => {
-                    const response = await getProductInfo(item.productId);
-
-                    if (
-                        !response.success ||
-                        response.status === 404 ||
-                        !response.data
-                    ) {
-                        return { notFoundId: item.productId };
-                    }
-
-                    return {
-                        id: item.productId,
-                        product: response.data,
-                    };
-                }),
+            // PERFORMANCE: uma chamada para todos os itens (antes, uma por item).
+            const info = await getProductsInfo(
+                missingProducts.map((item) => item.productId),
             );
+
+            const results = missingProducts.map((item) => {
+                const product = info[item.productId];
+                if (!product) return { notFoundId: item.productId };
+                return { id: item.productId, product };
+            });
 
             const notFoundIds = results
                 .filter(

@@ -144,7 +144,31 @@ export async function setSessionToken({ email }: { email: string }) {
         maxAge: SESSION_MAX_AGE,
     });
 
+    // PERFORMANCE: indicador NÃO sensível (sem token) lido pelo Header no
+    // navegador. Assim o Header não precisa ler cookies no servidor e as
+    // páginas públicas podem ficar em cache (ISR). Quem decide se o usuário
+    // está logado de verdade continua sendo o cookie 'session' (httpOnly).
+    cookieStore.set({
+        name: LOGGED_IN_COOKIE,
+        value: '1',
+        httpOnly: false,
+        secure: process.env.NODE_ENV === 'production',
+        sameSite: 'lax',
+        path: '/',
+        maxAge: SESSION_MAX_AGE,
+    });
+
     cookieStore.delete('cart');
+}
+
+/** Ver setSessionToken. Mesmo nome usado em components/Header/clientside.tsx. */
+export const LOGGED_IN_COOKIE = 'logged_in';
+
+/** Apaga a sessão e o indicador de login. */
+export async function clearSessionCookies() {
+    const cookieStore = await cookies();
+    cookieStore.delete('session');
+    cookieStore.delete(LOGGED_IN_COOKIE);
 }
 
 export async function validateSession() {
@@ -161,7 +185,7 @@ export async function validateSession() {
         typ: 'session',
     });
     if (!verifyJwt.success) {
-        cookiesStore.delete('session');
+        await clearSessionCookies();
         return false;
     }
 
@@ -170,7 +194,7 @@ export async function validateSession() {
         where: { email: jwtUser.email },
     });
     if (!findUser) {
-        cookiesStore.delete('session');
+        await clearSessionCookies();
         return false;
     }
 

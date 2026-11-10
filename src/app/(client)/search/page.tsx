@@ -1,9 +1,9 @@
 import type { Metadata } from 'next';
 import ClientSearch from '@/components/MainPage/ClientSearch';
-import { QueryDatabase } from '@/lib/lojabd';
+import { QueryDatabaseCached } from '@/lib/lojabd';
 import { redirect } from 'next/navigation';
 import styles from './searchpage.module.css';
-import { ProductResult } from './productresult';
+import { ProductResult, withImages } from './productresult';
 
 // SEO: resultados de busca interna não devem ser indexados (conteúdo
 // duplicado/infinito), mas o Google pode seguir os links para os produtos.
@@ -27,14 +27,18 @@ export default async function SearchPage({
     const { query } = await searchParams;
     if (!query) redirect('/');
 
-    const findProducts = await QueryDatabase({ key: query });
-    const products = findProducts.data.produtos as any[];
+    // PERFORMANCE: buscas repetidas (mesmo termo) vêm do cache por 60s.
+    const findProducts = await QueryDatabaseCached({ key: query });
+    const found: any[] = findProducts.success
+        ? (findProducts.data?.produtos ?? [])
+        : [];
 
-    if (products.length === 0) redirect('/');
+    if (found.length === 0) redirect('/');
 
     const searchTerm = query.toLowerCase();
 
-    products.sort((a, b) => {
+    // Cópia: o array veio do cache e não deve ser alterado.
+    const sorted = [...found].sort((a, b) => {
         const descA = (a.descricao || '').toLowerCase();
         const descB = (b.descricao || '').toLowerCase();
 
@@ -49,6 +53,8 @@ export default async function SearchPage({
         // Se ambos começam ou ambos não começam, mantém a ordem original
         return 0;
     });
+
+    const products = await withImages(sorted);
 
     return (
         <section>

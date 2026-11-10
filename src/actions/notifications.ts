@@ -30,7 +30,11 @@ export async function ScheduleAdminNotification({
             return { status: 429, success: false };
 
         const findHolder = await prisma.funcionario.findUnique({
-            where: { id: holderId, notActive: true },
+            where: {
+                id: holderId,
+                notActive: true,
+                notDate: { gte: new Date(Date.now() - 15 * 60 * 1000) },
+            },
         });
         if (!findHolder) return { status: 401, success: false };
 

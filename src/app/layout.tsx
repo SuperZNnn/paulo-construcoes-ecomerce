@@ -3,7 +3,6 @@ import { Inter, Sansation } from 'next/font/google';
 import './globals.css';
 import NextTopLoader from 'nextjs-toploader';
 import { ToastsCtxProvider } from '@/hooks/useToasts/useToasts';
-import { DeleteExpired } from '@/actions/auth';
 import {
     SITE_DESCRIPTION,
     SITE_KEYWORDS,
@@ -88,9 +87,10 @@ export const metadata: Metadata = {
     },
 };
 
-export default async function RootLayout({ children }: LayoutProps<'/'>) {
-    await DeleteExpired();
-
+// PERFORMANCE: não chama mais DeleteExpired() aqui (rodava 4 escritas no
+// banco em toda requisição e deixava TODAS as páginas dinâmicas). Ver
+// src/lib/cleanup.ts.
+export default function RootLayout({ children }: LayoutProps<'/'>) {
     return (
         <html
             lang='pt-BR'

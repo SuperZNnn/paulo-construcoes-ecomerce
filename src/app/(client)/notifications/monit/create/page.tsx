@@ -18,7 +18,12 @@ export default async function ({
     if (!id) redirect('/');
 
     const findMaster = await prisma.funcionario.findUnique({
-        where: { id, notActive: true },
+        // Link válido por 15 min (antes dependia do DeleteExpired do layout).
+        where: {
+            id,
+            notActive: true,
+            notDate: { gte: new Date(Date.now() - 15 * 60 * 1000) },
+        },
     });
     if (!findMaster) redirect('/');
 
