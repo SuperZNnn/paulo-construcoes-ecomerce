@@ -17,7 +17,7 @@ export default function MainHeader() {
                     <Menu />
 
                     <Link href={'/'} style={{ marginTop: '1vh' }}>
-                        <Image
+                        <img
                             src={'/images/logo.png'}
                             width={128}
                             height={128}

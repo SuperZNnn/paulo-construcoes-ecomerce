@@ -11,7 +11,7 @@ export default function Login({ fgPassword }: { fgPassword?: boolean }) {
                 <section
                     className={`${styles.logo_area} flex_container column`}
                 >
-                    <Image
+                    <img
                         src={'/images/logo.png'}
                         width={256}
                         height={256}

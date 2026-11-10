@@ -380,7 +380,7 @@ export default function PaymentModal({
                     className={`${styles.modal} ${styles.larger} ${runAnim ? 'anim_upOut' : 'anim_upIn'}`}
                 >
                     <header className='flex_container between'>
-                        <Image
+                        <img
                             src={'/images/logo.png'}
                             width={48}
                             height={48}

@@ -89,7 +89,7 @@ export default async function ({
                 <div
                     className={`${styles.stage} ${['pending', 'pay_pending', 'sent', 'paid', 'done'].includes(findOrder.status) ? styles.ok : ''} flex_container column clear`}
                 >
-                    <Image
+                    <img
                         src={'/images/icons/search.png'}
                         width={48}
                         height={48}
@@ -106,7 +106,7 @@ export default async function ({
                 <div
                     className={`${styles.stage} ${['pay_pending', 'paid', 'sent', 'done'].includes(findOrder.status) ? styles.ok : ''} flex_container column clear`}
                 >
-                    <Image
+                    <img
                         src={'/images/icons/chain.png'}
                         width={48}
                         height={48}
@@ -127,7 +127,7 @@ export default async function ({
                 <div
                     className={`${styles.stage} ${['paid', 'sent', 'done'].includes(findOrder.status) ? styles.ok : ''} flex_container column clear`}
                 >
-                    <Image
+                    <img
                         src={'/images/icons/login.png'}
                         width={48}
                         height={48}
@@ -144,7 +144,7 @@ export default async function ({
                 <div
                     className={`${styles.stage} ${['sent', 'done'].includes(findOrder.status) ? styles.ok : ''} flex_container column clear`}
                 >
-                    <Image
+                    <img
                         src={'/images/icons/login.png'}
                         width={48}
                         height={48}
@@ -161,7 +161,7 @@ export default async function ({
                 <div
                     className={`${styles.stage} ${['done'].includes(findOrder.status) ? styles.ok : ''} flex_container column clear`}
                 >
-                    <Image
+                    <img
                         src={'/images/icons/register.png'}
                         width={48}
                         height={48}
@@ -198,7 +198,7 @@ export default async function ({
                 )}
             </div>
 
-            <Image
+            <img
                 src={`https://api.qrserver.com/v1/create-qr-code/?size=143x143&data=${encodeURIComponent(`${process.env.NEXT_PUBLIC_ADMIN_URL}/dashboard/a/pedidos_ver?order=${findOrder.id}`)}&bgcolor=f2f2f2&color=0d0d0d`}
                 height={148}
                 width={148}

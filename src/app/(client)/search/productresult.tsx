@@ -14,7 +14,7 @@ export const ProductResult = ({ data }: { data: any }) => {
         >
             <Suspense
                 fallback={
-                    <Image
+                    <img
                         alt={`Carregando...`}
                         width={64}
                         height={64}
@@ -53,7 +53,7 @@ async function ProductImageWrapper({
     const image = await getProductImageKey(codbarra, descricao, grupo);
 
     return (
-        <Image
+        <img
             alt={`Produto ${descricao}`}
             width={64}
             height={64}

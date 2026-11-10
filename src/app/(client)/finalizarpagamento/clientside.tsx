@@ -488,7 +488,7 @@ export const CheckoutProductCard = ({
 
                 <div className={`${styles.image_container} flex_container`}>
                     {info ? (
-                        <Image
+                        <img
                             src={info.image ?? '/images/default_product.png'}
                             width={80}
                             height={80}

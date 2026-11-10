@@ -99,7 +99,7 @@ const ProductQuery = ({ productId }: { productId: string }) => {
                     <article
                         className={`${styles.product} flex_container between column clear`}
                     >
-                        <Image
+                        <img
                             src={product.image ?? '/images/default_product.png'}
                             width={128}
                             height={128}

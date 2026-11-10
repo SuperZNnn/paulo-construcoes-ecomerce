@@ -15,7 +15,7 @@ export default async function () {
     return (
         <main className={`${styles.main} normal_main`}>
             <section className={`${styles.logo_area} flex_container column`}>
-                <Image
+                <img
                     src={'/images/logo.png'}
                     width={256}
                     height={256}

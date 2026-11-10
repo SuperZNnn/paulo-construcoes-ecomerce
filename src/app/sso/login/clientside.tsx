@@ -225,7 +225,7 @@ export function LoginForm({ fgPassword }: { fgPassword?: boolean }) {
                                 });
                             }}
                         >
-                            <Image
+                            <img
                                 src={'/images/icons/google_logo.png'}
                                 width={16}
                                 height={16}
