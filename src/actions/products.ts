@@ -1,6 +1,11 @@
 'use server';
 
-import { getProductImageKey, QueryBarCode } from '@/lib/lojabd';
+import {
+    getProductImageKey,
+    getProductImageKeys,
+    QueryBarCode,
+    QueryBarCodeCached,
+} from '@/lib/lojabd';
 import { rateLimitByIp } from '@/lib/ratelimit';
 import { isValidProductId } from '@/utils/security';
 
@@ -28,6 +33,62 @@ export async function FetchProductByBarcode(productId: string) {
     }));
 
     return { success: true, produtos };
+}
+
+/** Máximo de produtos por chamada de FetchProductsSummary. */
+const MAX_SUMMARY_ITEMS = 10;
+
+export type ProductSummary = {
+    code: string;
+    codItem: string;
+    name: string;
+    price: number;
+    image: string;
+};
+
+/**
+ * PERFORMANCE: "Visitados Recentemente" chamava FetchProductByBarcode +
+ * FetchProductImage para CADA produto (até 20 invocações de função por
+ * visita à página inicial). Agora é uma chamada só, com cache da API.
+ */
+export async function FetchProductsSummary(
+    productIds: string[],
+): Promise<ProductSummary[]> {
+    if (!Array.isArray(productIds)) return [];
+
+    const ids = [
+        ...new Set(
+            productIds
+                .filter((id) => typeof id === 'string' && isValidProductId(id))
+                .slice(0, MAX_SUMMARY_ITEMS),
+        ),
+    ];
+    if (ids.length === 0) return [];
+    if (!(await rateLimitByIp('product-summary', 60, 60 * 1000))) return [];
+
+    const found = await Promise.all(
+        ids.map(async (id) => {
+            const res = await QueryBarCodeCached({ key: id }).catch(() => null);
+            return res?.success ? (res.data?.produtos?.[0] ?? null) : null;
+        }),
+    );
+    const produtos = found.filter((p) => p !== null);
+
+    const images = await getProductImageKeys(
+        produtos.map((p: any) => ({
+            codbarra: p.codbarra,
+            descricao: p.descricao,
+            grupo: p.grupo ?? null,
+        })),
+    );
+
+    return produtos.map((p: any, i) => ({
+        code: String(p.codbarra),
+        codItem: String(p.codItem ?? p.codbarra),
+        name: p.descricao,
+        price: p.valorminimo,
+        image: images[i],
+    }));
 }
 
 export async function FetchProductImage(

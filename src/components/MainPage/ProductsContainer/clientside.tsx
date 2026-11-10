@@ -2,133 +2,106 @@
 
 import { useEffect, useState } from 'react';
 import styles from './ProductsContainer.module.css';
-import { Products } from '@/generated/prisma/client';
 // SEGURANÇA: usa as actions públicas validadas em vez do lib/lojabd direto.
-import { FetchProductByBarcode, FetchProductImage } from '@/actions/products';
+import { FetchProductsSummary, ProductSummary } from '@/actions/products';
 import Link from 'next/link';
-import Image from 'next/image';
 import { formatCurrencyWithLeadingZero } from '@/utils/conveters';
-import { Prices } from '@/types/product';
+
+const MAX_HISTORY = 10;
 
 export function HistoryContainer() {
-    const [products, setProducts] = useState<string[]>();
+    const [codes, setCodes] = useState<string[]>();
+    const [products, setProducts] = useState<ProductSummary[]>();
 
     useEffect(() => {
         const storage = localStorage.getItem('product_history');
         if (!storage) return;
 
+        let history: string[];
         try {
-            const products = JSON.parse(storage);
-            if (!Array.isArray(products) || products.length === 0) return;
-            setProducts(products.slice(0, 10));
+            const parsed = JSON.parse(storage);
+            if (!Array.isArray(parsed) || parsed.length === 0) return;
+            history = parsed
+                .filter((c) => typeof c === 'string')
+                .slice(0, MAX_HISTORY);
         } catch {
             // localStorage corrompido: ignora o histórico.
+            return;
         }
+        if (history.length === 0) return;
+
+        setCodes(history);
+
+        // PERFORMANCE: uma única chamada para todos os produtos
+        // (antes eram 2 chamadas por produto).
+        let cancelled = false;
+        FetchProductsSummary(history)
+            .then((res) => {
+                if (!cancelled) setProducts(res);
+            })
+            .catch(() => {
+                if (!cancelled) setProducts([]);
+            });
+
+        return () => {
+            cancelled = true;
+        };
     }, []);
 
-    return (
-        <>
-            {products && (
-                <article className={`${styles.container}`}>
-                    <header>
-                        <h4>{'Visitados Recentemente'.toUpperCase()}</h4>
-                    </header>
+    if (!codes || products?.length === 0) return null;
 
-                    <section
-                        style={{ marginTop: '1vh' }}
-                        className={styles.gridContainer}
-                    >
-                        <div className={styles.scroller}>
-                            {products.map((item) => (
-                                <ProductQuery key={item} productId={item} />
-                            ))}
-                        </div>
-                    </section>
-                </article>
-            )}
-        </>
+    return (
+        <article className={`${styles.container}`}>
+            <header>
+                <h4>{'Visitados Recentemente'.toUpperCase()}</h4>
+            </header>
+
+            <section
+                style={{ marginTop: '1vh' }}
+                className={styles.gridContainer}
+            >
+                <div className={styles.scroller}>
+                    {products
+                        ? products.map((product) => (
+                              <ProductCard key={product.code} product={product} />
+                          ))
+                        : codes.map((code) => <ProductSkeleton key={code} />)}
+                </div>
+            </section>
+        </article>
     );
 }
 
-const ProductQuery = ({ productId }: { productId: string }) => {
-    const [product, setProduct] = useState<Products | '404'>();
+const ProductCard = ({ product }: { product: ProductSummary }) => (
+    <Link
+        href={`/produto/${product.code}`}
+        style={{ display: 'block', flexShrink: 0 }}
+    >
+        <article
+            className={`${styles.product} flex_container between column clear`}
+        >
+            <img
+                src={product.image ?? '/images/default_product.png'}
+                width={128}
+                height={128}
+                alt={`Produto ${product.name}`}
+            />
 
-    useEffect(() => {
-        const fetchProduct = async () => {
-            const response = await FetchProductByBarcode(productId);
+            <h3>{product.name}</h3>
 
-            if (response.produtos.length === 0) {
-                setProduct('404');
-                return;
-            }
-            const resData = response.produtos[0];
+            <p>{formatCurrencyWithLeadingZero(product.price)}</p>
 
-            const map: Products = {
-                id: resData.codItem,
-                productName: resData.descricao,
-                slug: '',
-                estoque: 1,
-                prices: { price: resData.valorminimo },
-                image: await FetchProductImage(
-                    resData.codbarra,
-                    resData.descricao,
-                    resData.grupo,
-                ),
-                code: resData.codbarra,
-                details: {},
-                type: 'ferramentas',
-                needsRestock: false,
-                sells: 2,
-            };
+            <p className={styles.code}>cod: {product.code}</p>
+        </article>
+    </Link>
+);
 
-            setProduct(map);
-        };
-
-        fetchProduct();
-    }, []);
-
-    if (product === '404') return null;
-
-    return (
-        <>
-            {product && (
-                <Link
-                    href={`/produto/${product.code}`}
-                    style={{ display: 'block', flexShrink: 0 }}
-                >
-                    <article
-                        className={`${styles.product} flex_container between column clear`}
-                    >
-                        <img
-                            src={product.image ?? '/images/default_product.png'}
-                            width={128}
-                            height={128}
-                            alt={`Produto ${product.productName}`}
-                        />
-
-                        <h3>{product.productName}</h3>
-
-                        <p>
-                            {formatCurrencyWithLeadingZero(
-                                (product.prices as Prices).price,
-                            )}
-                        </p>
-
-                        <p className={styles.code}>
-                            cod: {product.code}
-                        </p>
-                    </article>
-                </Link>
-            )}
-            {!product && (
-                <article
-                    className={`${styles.product} flex_container between column clear`}
-                >
-                    <div className={`${styles.suspense} flex_container`}>
-                        <div className={styles.loader} />
-                    </div>
-                </article>
-            )}
-        </>
-    );
-};
+const ProductSkeleton = () => (
+    <article
+        className={`${styles.product} flex_container between column clear`}
+    >
+        <div className={`${styles.suspense} flex_container`}>
+            <div className={styles.loader} />
+        </div>
+    </article>
+);

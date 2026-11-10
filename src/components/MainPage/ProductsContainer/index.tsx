@@ -1,15 +1,11 @@
 import { prisma } from '@/lib/prisma';
 import styles from './ProductsContainer.module.css';
-import Image from 'next/image';
 import { Products } from '@/generated/prisma/client';
 import { Prices } from '@/types/product';
 import { formatCurrencyWithLeadingZero } from '@/utils/conveters';
 import { Suspense } from 'react';
 import Link from 'next/link';
-import { GetObjectCommand, S3Client } from '@aws-sdk/client-s3';
-import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
-import { getProductImageKey, QueryBarCode } from '@/lib/lojabd';
-import { connection } from 'next/server';
+import { getProductImageKeys, QueryBarCodeCached } from '@/lib/lojabd';
 import { getMostrarMaisVendidos } from '@/lib/loja';
 
 /** Máximo de produtos exibidos nos containers da página inicial. */
@@ -41,40 +37,10 @@ async function getContainerCodes(categorie: Categorie): Promise<string[]> {
     const bestSellers = await prisma.bestSeller.findMany({
         take: MAX_PRODUCTS,
         orderBy: [{ position: 'asc' }, { createdAt: 'asc' }],
+        select: { codbarra: true },
     });
     return bestSellers.map((item) => item.codbarra);
 }
-
-export const getSignedImage = async (
-    image: string | null,
-    noPref?: boolean,
-) => {
-    if (noPref && image) {
-        const signedImage = await getSignedUrl(
-            s3,
-            new GetObjectCommand({
-                Bucket: process.env.AWS_BUCKET_NAME!,
-                Key: image,
-            }),
-        );
-
-        return signedImage;
-    }
-
-    if (image?.startsWith('AWS__')) {
-        const signedImage = await getSignedUrl(
-            s3,
-            new GetObjectCommand({
-                Bucket: process.env.AWS_BUCKET_NAME!,
-                Key: image.replace('AWS__', ''),
-            }),
-        );
-
-        return signedImage;
-    }
-
-    return null;
-};
 
 export const CategorieMap = {
     bestseller: { title: 'OFERTAS DA SEMANA', to: '/bestsellers' },
@@ -85,14 +51,6 @@ export const CategorieMap = {
     tintas: { title: 'Tintas', to: '/categoria/tintas' },
 };
 
-const s3 = new S3Client({
-    region: process.env.AWS_REGION!,
-    credentials: {
-        accessKeyId: process.env.AWS_ACCESS_KEY_ID!,
-        secretAccessKey: process.env.AWS_SECRET_ACCESS_KEY!,
-    },
-});
-
 export default async function ProductsContainer({
     categorie,
 }: {
@@ -101,7 +59,6 @@ export default async function ProductsContainer({
     // "Mais vendidos" pode ser ocultado no admin (switch no dashboard,
     // LOJA_TOGGLE). Checado antes do Suspense para não piscar o skeleton.
     if (categorie === 'maisvendidos') {
-        await connection();
         if (!(await getMostrarMaisVendidos())) return null;
     }
 
@@ -114,9 +71,7 @@ export default async function ProductsContainer({
 
 const LoadingComponent = ({ categorie }: { categorie: Categorie }) => {
     return (
-        <article
-            className={containerClass(categorie)}
-        >
+        <article className={containerClass(categorie)}>
             <header>
                 <h4>{CategorieMap[categorie].title}</h4>
             </header>
@@ -136,52 +91,53 @@ const LoadingComponent = ({ categorie }: { categorie: Categorie }) => {
 };
 
 const FullComponent = async ({ categorie }: { categorie: Categorie }) => {
-    // Renderiza a cada acesso: a lista é alterada pelo admin (outro app),
-    // então não pode ficar congelada no build.
-    await connection();
-
+    // PERFORMANCE: a página inicial agora é ISR (ver app/page.tsx), então
+    // isto roda no máximo 1x por minuto, e não a cada visita. As alterações
+    // feitas no admin aparecem em até 1 minuto.
     const codes = await getContainerCodes(categorie);
 
-    const results = await Promise.all(
-        codes.map(async (codbarra): Promise<Products | null> => {
-            const item = { codbarra };
-            const res = (await QueryBarCode({ key: item.codbarra }).catch(
+    const found = await Promise.all(
+        codes.map(async (codbarra) => {
+            const res = await QueryBarCodeCached({ key: codbarra }).catch(
                 () => null,
-            )) as { success: boolean; data: any } | null;
-
+            );
             const produto = res?.success ? res.data?.produtos?.[0] : null;
-            if (!produto) return null;
-
-            return {
-                id: String(produto.codItem ?? item.codbarra),
-                productName: produto.descricao,
-                slug: '',
-                estoque: 1,
-                prices: { price: produto.valorminimo },
-                // Mesma regra do resto da loja: imagem própria > grupo > pattern.
-                image: await getProductImageKey(
-                    produto.codbarra ?? item.codbarra,
-                    produto.descricao,
-                    produto.grupo ?? null,
-                ),
-                code: String(produto.codbarra ?? item.codbarra),
-                details: {},
-                type: 'ferramentas',
-                needsRestock: false,
-                sells: 0,
-            };
+            return produto ? { codbarra, produto } : null;
         }),
     );
+    const valid = found.filter((f) => f !== null);
 
-    const mappedProducts = results.filter((p): p is Products => p !== null);
+    // Mesma regra do resto da loja: imagem própria > grupo > pattern.
+    // Um lote só (antes: até 3 queries por produto).
+    const images = await getProductImageKeys(
+        valid.map(({ codbarra, produto }) => ({
+            codbarra: produto.codbarra ?? codbarra,
+            descricao: produto.descricao,
+            grupo: produto.grupo ?? null,
+        })),
+    );
+
+    const mappedProducts = valid.map(
+        ({ codbarra, produto }, i): Products => ({
+            id: String(produto.codItem ?? codbarra),
+            productName: produto.descricao,
+            slug: '',
+            estoque: 1,
+            prices: { price: produto.valorminimo },
+            image: images[i],
+            code: String(produto.codbarra ?? codbarra),
+            details: {},
+            type: 'ferramentas',
+            needsRestock: false,
+            sells: 0,
+        }),
+    );
 
     // Nada configurado no admin (ou nenhum encontrado): esconde o container.
     if (mappedProducts.length === 0) return null;
 
     return (
-        <article
-            className={containerClass(categorie)}
-        >
+        <article className={containerClass(categorie)}>
             <header>
                 <h4>{CategorieMap[categorie].title}</h4>
             </header>
@@ -232,9 +188,7 @@ export const Product = ({
                             )}
                         </p>
 
-                        <p className={styles.code}>
-                            cod: {data.code}
-                        </p>
+                        <p className={styles.code}>cod: {data.code}</p>
                     </article>
                 </Link>
             )}

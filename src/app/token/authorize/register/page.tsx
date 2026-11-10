@@ -1,4 +1,4 @@
-import { DeleteExpired } from '@/actions/auth';
+import { DeleteExpired } from '@/lib/cleanup';
 import { prisma } from '@/lib/prisma';
 import { redirect } from 'next/navigation';
 import { signToken } from '@/lib/tokens';

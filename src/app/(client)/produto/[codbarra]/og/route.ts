@@ -1,6 +1,6 @@
 import { readFile } from 'fs/promises';
 import path from 'path';
-import { getProductImageKey, QueryBarCode } from '@/lib/lojabd';
+import { getProductImageKey, QueryBarCodeCached } from '@/lib/lojabd';
 import { isValidProductId } from '@/utils/security';
 
 // Imagem do produto para a prévia de links (WhatsApp, Facebook etc.).
@@ -28,7 +28,7 @@ export async function GET(
     if (!isValidProductId(codbarra)) return defaultImage();
 
     try {
-        const found = await QueryBarCode({ key: codbarra });
+        const found = await QueryBarCodeCached({ key: codbarra });
         const descricao = found.success
             ? (found.data?.produtos?.[0]?.descricao ?? '')
             : '';

@@ -3,8 +3,7 @@ import styles from './ProductsContainer.module.css';
 import { Products } from '@/generated/prisma/client';
 import { Suspense } from 'react';
 import Link from 'next/link';
-import { connection } from 'next/server';
-import { getProductImageKey } from '@/lib/lojabd';
+import { getProductImageKeys } from '@/lib/lojabd';
 import { getRankedGroupProducts, groupHref, groupTitle } from '@/lib/groups';
 import { MAX_PRODUCTS, Product } from '.';
 
@@ -12,33 +11,33 @@ import { MAX_PRODUCTS, Product } from '.';
 async function getGroupProducts(grupo: string): Promise<Products[]> {
     const top = (await getRankedGroupProducts(grupo)).slice(0, MAX_PRODUCTS);
 
-    return Promise.all(
-        top.map(
-            async (produto): Promise<Products> => ({
-                id: String(produto.coditem ?? produto.codbarra),
-                productName: produto.descricao,
-                slug: '',
-                estoque: 1,
-                prices: { price: produto.valorminimo },
-                image: await getProductImageKey(
-                    String(produto.codbarra),
-                    produto.descricao,
-                    produto.grupo ?? null,
-                ),
-                code: String(produto.codbarra),
-                details: {},
-                type: 'ferramentas',
-                needsRestock: false,
-                sells: produto.sells,
-            }),
-        ),
+    const images = await getProductImageKeys(
+        top.map((produto) => ({
+            codbarra: String(produto.codbarra),
+            descricao: produto.descricao,
+            grupo: produto.grupo ?? null,
+        })),
+    );
+
+    return top.map(
+        (produto, i): Products => ({
+            id: String(produto.coditem ?? produto.codbarra),
+            productName: produto.descricao,
+            slug: '',
+            estoque: 1,
+            prices: { price: produto.valorminimo },
+            image: images[i],
+            code: String(produto.codbarra),
+            details: {},
+            type: 'ferramentas',
+            needsRestock: false,
+            sells: produto.sells,
+        }),
     );
 }
 
 /** Uma lista por grupo escolhido no admin (Página inicial > Listas por grupo). */
 export default async function GroupContainers() {
-    await connection();
-
     const groups = await prisma.homeGroup.findMany({
         orderBy: [{ position: 'asc' }, { createdAt: 'asc' }],
     });

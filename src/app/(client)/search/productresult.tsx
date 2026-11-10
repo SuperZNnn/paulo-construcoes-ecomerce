@@ -1,9 +1,26 @@
-import { getProductImageKey } from '@/lib/lojabd';
-import Image from 'next/image';
 import Link from 'next/link';
-import { Suspense } from 'react';
 import { formatCurrencyWithLeadingZero } from '@/utils/conveters';
+import { getProductImageKeys } from '@/lib/lojabd';
 import styles from './searchpage.module.css';
+
+/**
+ * Adiciona `image` a cada produto da API.
+ * PERFORMANCE: antes cada card buscava a própria imagem (1 a 3 queries por
+ * produto — uma busca com 200 resultados virava centenas de queries).
+ * Agora é um lote só.
+ */
+export async function withImages<T extends Record<string, any>>(
+    products: T[],
+): Promise<(T & { image: string })[]> {
+    const images = await getProductImageKeys(
+        products.map((p) => ({
+            codbarra: p.codbarra,
+            descricao: p.descricao,
+            grupo: p.grupo ?? null,
+        })),
+    );
+    return products.map((p, i) => ({ ...p, image: images[i] }));
+}
 
 /** Card de produto da listagem (busca e página de grupo). */
 export const ProductResult = ({ data }: { data: any }) => {
@@ -12,22 +29,14 @@ export const ProductResult = ({ data }: { data: any }) => {
             href={`/produto/${data.codbarra}`}
             className={`${styles.product} flex_container clear`}
         >
-            <Suspense
-                fallback={
-                    <img
-                        alt={`Carregando...`}
-                        width={64}
-                        height={64}
-                        src={'/images/default_product.png'}
-                    />
-                }
-            >
-                <ProductImageWrapper
-                    codbarra={data.codbarra}
-                    descricao={data.descricao}
-                    grupo={data.grupo ?? null}
-                />
-            </Suspense>
+            <img
+                alt={`Produto ${data.descricao}`}
+                width={64}
+                height={64}
+                src={data.image ?? '/images/default_product.png'}
+                loading='lazy'
+                style={{ objectFit: 'cover' }}
+            />
 
             <div className={`${styles.info}`}>
                 <p className={styles.tt}>{data.descricao.replace(/\*$/, '')}</p>
@@ -40,25 +49,3 @@ export const ProductResult = ({ data }: { data: any }) => {
         </Link>
     );
 };
-
-async function ProductImageWrapper({
-    codbarra,
-    descricao,
-    grupo,
-}: {
-    codbarra: string;
-    descricao: string;
-    grupo: string | null;
-}) {
-    const image = await getProductImageKey(codbarra, descricao, grupo);
-
-    return (
-        <img
-            alt={`Produto ${descricao}`}
-            width={64}
-            height={64}
-            src={image}
-            style={{ objectFit: 'cover' }}
-        />
-    );
-}

@@ -3,13 +3,19 @@
 import { gender, Prisma } from '@/generated/prisma/client';
 import { sendEmail } from '@/lib/mailer';
 import { prisma } from '@/lib/prisma';
-import { setSessionToken, signToken, verifyToken } from '@/lib/tokens';
+import {
+    clearSessionCookies,
+    setSessionToken,
+    signToken,
+    verifyToken,
+} from '@/lib/tokens';
 import { RegisterUserEmail } from '@/utils/emailgenerator';
 import bcrypt from 'bcrypt';
 import { cookies } from 'next/headers';
 import { rateLimit, rateLimitByIp } from '@/lib/ratelimit';
 import { isValidEmail } from '@/utils/security';
 import { isValidCpf } from '@/utils/validators';
+import { DeleteExpired } from '@/lib/cleanup';
 
 export async function getSession() {
     const token = (await cookies()).get('session');
@@ -46,41 +52,6 @@ export async function getSession() {
         // devolver o cookie aqui expunha o JWT de sessão ao JavaScript da
         // página (anulando o httpOnly — um XSS poderia roubar a sessão).
     };
-}
-
-export async function DeleteExpired() {
-    await Promise.all([
-        prisma.waitingUser.deleteMany({
-            where: {
-                createdAt: { lt: new Date(Date.now() - 10 * 60 * 1000) },
-            },
-        }),
-        prisma.tokenManager.deleteMany({
-            where: {
-                createdAt: { lt: new Date(Date.now() - 10 * 60 * 1000) },
-                type: {
-                    in: ['resetpassword', 'resetpasswordfunc'],
-                },
-            },
-        }),
-        prisma.tokenManager.deleteMany({
-            where: {
-                createdAt: { lt: new Date(Date.now() - 15 * 60 * 1000) },
-                type: {
-                    in: ['finishfunc', 'pendingemail'],
-                },
-            },
-        }),
-        prisma.funcionario.updateMany({
-            where: {
-                notDate: { lt: new Date(Date.now() - 15 * 60 * 1000) },
-            },
-            data: {
-                notActive: false,
-                notDate: null,
-            },
-        }),
-    ]);
 }
 
 export async function RegisterWaitUser({
@@ -431,7 +402,7 @@ export async function CancelRegister({
 }
 
 export async function DestroySession() {
-    (await cookies()).delete('session');
+    await clearSessionCookies();
 
     return {
         success: true,

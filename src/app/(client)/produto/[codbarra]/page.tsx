@@ -5,7 +5,7 @@ import Image from 'next/image';
 import ShareButton from '@/components/ProductPage/share';
 import { formatCurrencyWithLeadingZero } from '@/utils/conveters';
 import CheckoutActions from './client';
-import { getProductImageKey, QueryBarCode } from '@/lib/lojabd';
+import { getProductImageKey, QueryBarCodeCached } from '@/lib/lojabd';
 import { Products } from '@/generated/prisma/client';
 import ProductHistory from './history';
 import type { Metadata } from 'next';
@@ -13,12 +13,22 @@ import { cache } from 'react';
 import { isValidProductId } from '@/utils/security';
 import { absoluteUrl, jsonLdString, SITE_URL, STORE } from '@/lib/seo';
 
+// PERFORMANCE: ISR. Cada produto é gerado na primeira visita e servido do
+// cache (CDN) por 60s; depois é regerado em segundo plano. Antes cada visita
+// (e cada robô do Google) executava a função e consultava a API.
+// O estoque mostrado pode ter até ~1 min de atraso, mas adicionar ao
+// carrinho / comprar sempre confere o estoque atual (verifyQuant).
+export const revalidate = 60;
+export function generateStaticParams() {
+    return [];
+}
+
 // cache(): generateMetadata e a página usam o mesmo resultado na mesma
 // requisição, sem consultar a API da loja duas vezes.
 const getProduct = cache(async (codbarra: string) => {
     if (!isValidProductId(codbarra)) return null;
 
-    const prodFind = await QueryBarCode({ key: codbarra });
+    const prodFind = await QueryBarCodeCached({ key: codbarra });
     if (!prodFind.success || !prodFind.data?.produtos?.length) return null;
 
     return prodFind.data.produtos[0] as any;

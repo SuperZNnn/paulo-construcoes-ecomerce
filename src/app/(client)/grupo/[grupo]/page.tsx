@@ -4,9 +4,15 @@ import ClientSearch from '@/components/MainPage/ClientSearch';
 import { normalizeGroupName } from '@/lib/lojabd';
 import { getRankedGroupProducts, groupHref, groupTitle } from '@/lib/groups';
 import styles from '../../search/searchpage.module.css';
-import { ProductResult } from '../../search/productresult';
+import { ProductResult, withImages } from '../../search/productresult';
 
 type Params = Promise<{ grupo: string }>;
+
+// PERFORMANCE: ISR — gerada na 1ª visita e servida do cache por 60s.
+export const revalidate = 60;
+export function generateStaticParams() {
+    return [];
+}
 
 /** Nome do grupo vindo da URL, normalizado (ou '' se inválido). */
 async function readGroup(params: Params): Promise<string> {
@@ -40,8 +46,9 @@ export default async function GroupPage({ params }: { params: Params }) {
     if (!grupo) notFound();
 
     // Mesma ordem dos containers: vendidos > com estoque > resto.
-    const products = await getRankedGroupProducts(grupo);
-    if (products.length === 0) notFound();
+    const ranked = await getRankedGroupProducts(grupo);
+    if (ranked.length === 0) notFound();
+    const products = await withImages(ranked);
 
     return (
         <section>
