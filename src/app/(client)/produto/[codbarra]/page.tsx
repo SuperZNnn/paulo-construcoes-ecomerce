@@ -200,7 +200,7 @@ export default async function ProductPage({
                 <div
                     className={`${styles.image_container} flex_container column clear`}
                 >
-                    <Image
+                    <img
                         src={product.image ?? '/images/default_product.png'}
                         width={360}
                         height={360}

@@ -169,7 +169,7 @@ const Product = ({
             >
                 <div className={`${styles.image_container} flex_container`}>
                     {product ? (
-                        <Image
+                        <img
                             src={product.image ?? '/images/default_product.png'}
                             width={128}
                             height={128}
@@ -235,7 +235,7 @@ const Product = ({
                             );
                         }}
                     >
-                        <Image
+                        <img
                             style={{ filter: 'invert(100%)' }}
                             src='/images/icons/trash.png'
                             width={24}
