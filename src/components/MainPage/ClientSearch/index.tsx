@@ -3,6 +3,7 @@
 import styles from './Search.module.css';
 import { useRef } from 'react';
 import { useRouter } from 'nextjs-toploader/app';
+import CodeSearch from '@/components/CodeSearch';
 
 const abrev: Record<string, string> = {
     plastico: 'plast',
@@ -37,24 +38,29 @@ export default function ClientSearch() {
     };
 
     return (
-        <div className={`${styles.input_container} flex_container`}>
-            <input
-                ref={inputRef}
-                placeholder='Buscar'
-                className={styles.input}
-                onKeyDown={(e) => {
-                    if (e.key === 'Enter') handleSearch();
-                }}
-            />
-
-            <button title='Pesquisar' onClick={handleSearch}>
-                <img
-                    src={'/images/icons/search.png'}
-                    width={20}
-                    height={20}
-                    alt='Pesquisar'
+        <div className={`${styles.search_area} flex_container`}>
+            <div className={`${styles.input_container} flex_container`}>
+                <input
+                    ref={inputRef}
+                    placeholder='Buscar'
+                    className={styles.input}
+                    onKeyDown={(e) => {
+                        if (e.key === 'Enter') handleSearch();
+                    }}
                 />
-            </button>
+
+                <button title='Pesquisar' onClick={handleSearch}>
+                    <img
+                        src={'/images/icons/search.png'}
+                        width={20}
+                        height={20}
+                        alt='Pesquisar'
+                    />
+                </button>
+            </div>
+
+            {/* Ao lado da busca; em tela pequena fica embaixo (CSS). */}
+            <CodeSearch className={styles.code_button} />
         </div>
     );
 }

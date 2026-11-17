@@ -2,7 +2,6 @@ import Menu from '../Menu';
 import styles from './Header.module.css';
 import Link from 'next/link';
 import NavClientSide from './clientside';
-import CodeSearch from './codesearch';
 
 export default function MainHeader() {
     return (
@@ -34,9 +33,7 @@ export default function MainHeader() {
             </section>
 
             <nav className={`${styles.nav} flex_container between`}>
-                <div className={`${styles.code_search} flex_container`}>
-                    <CodeSearch />
-                </div>
+                <div className={styles.step} />
 
                 <section className={`${styles.client_controls} flex_container`}>
                     {/* PERFORMANCE: login lido no navegador (ver clientside.tsx). */}

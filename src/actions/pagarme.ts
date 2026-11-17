@@ -289,6 +289,10 @@ export async function createOrder({
         success: true,
         data: {
             orderid: dbOrder.id,
+            // A página do pedido exige este token (ou o dono logado com o
+            // mesmo e-mail). Sem ele, visitantes eram mandados para a home.
+            // É o mesmo token do link enviado por e-mail a quem fez o pedido.
+            token: dbOrder.cancelKey,
         },
     };
 }

@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'nextjs-toploader/app';
-import ModalContainer from '../ModalContainer/ModalContainer';
+import ModalContainer from '@/components/ModalContainer/ModalContainer';
 import styles from './codesearch.module.css';
 
 /** Mesmo formato aceito pela página do produto (utils/security.ts). */
@@ -32,34 +32,40 @@ function toProductCode(raw: string): string | null {
     return PRODUCT_ID.test(code) ? code : null;
 }
 
-/** Celular/tablet com câmera disponível (exige HTTPS). */
-function canUseCamera() {
+/**
+ * Celular/tablet (ou tela pequena): mostra a opção de ler com a câmera.
+ * Antes exigia `pointer: coarse` E a câmera já liberada pelo navegador; em
+ * vários aparelhos (e fora de HTTPS) isso escondia o botão. Agora o botão
+ * aparece e, se a câmera não puder ser usada, o cliente vê o motivo.
+ */
+function isMobileDevice() {
+    if (typeof window === 'undefined') return false;
     return (
-        typeof window !== 'undefined' &&
-        window.matchMedia('(pointer: coarse)').matches &&
-        !!navigator.mediaDevices?.getUserMedia
+        window.matchMedia('(pointer: coarse)').matches ||
+        window.matchMedia('(max-width: 720px)').matches ||
+        navigator.maxTouchPoints > 0
     );
 }
 
-export default function CodeSearch() {
+export default function CodeSearch({ className }: { className?: string }) {
     const [open, setOpen] = useState(false);
 
     return (
         <>
             <button
                 type='button'
-                className='flex_container'
+                className={`flex_container ${className ?? ''}`}
                 onClick={() => setOpen(true)}
-                aria-label='Pesquisar produto pelo código'
-                title='Pesquisar produto pelo código'
+                aria-label='Pesquisar produto pelo código de barras'
+                title='Pesquisar produto pelo código de barras'
             >
                 <img
                     src='/images/icons/search.png'
                     alt=''
-                    width={20}
-                    height={20}
+                    width={18}
+                    height={18}
                 />
-                <span>Buscar por código</span>
+                <span>Código de barras</span>
             </button>
 
             {open && <CodeSearchModal onClose={() => setOpen(false)} />}
@@ -76,7 +82,7 @@ function CodeSearchModal({ onClose }: { onClose: () => void }) {
 
     // Decidido no navegador (no servidor não dá para saber o aparelho).
     useEffect(() => {
-        setCamera(canUseCamera());
+        setCamera(isMobileDevice());
     }, []);
 
     const go = (raw: string, close: (cb?: () => void) => void) => {
@@ -252,6 +258,17 @@ function Scanner({
         const start = async () => {
             const video = videoRef.current;
             if (!video) return;
+
+            // O navegador só libera a câmera em HTTPS.
+            if (!navigator.mediaDevices?.getUserMedia) {
+                stopAll();
+                onErrorRef.current(
+                    window.isSecureContext
+                        ? 'Seu navegador não permite usar a câmera. Digite o código.'
+                        : 'A câmera só funciona em conexão segura (https). Digite o código.',
+                );
+                return;
+            }
 
             const constraints: MediaStreamConstraints = {
                 video: { facingMode: { ideal: 'environment' } },
