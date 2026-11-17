@@ -4,21 +4,38 @@ import { sendEmail } from '@/lib/mailer';
 import { NewOrder, OrderStatus } from '@/utils/emailgenerator';
 import { SendPendingOrderNot } from '@/lib/pushnotifications';
 import { revalidatePath } from 'next/cache';
-import axios from 'axios';
 import { timingSafeEqual } from 'crypto';
 
-// SEGURANÇA: comparação em tempo constante (o `!==` vaza, pelo tempo de
-// resposta, quantos caracteres da senha batem).
+// ---------------------------------------------------------------------------
+// SEGURANÇA — como o webhook é validado
+// ---------------------------------------------------------------------------
+// A Pagar.me (produção) não está enviando o cabeçalho de Basic Auth, mesmo com
+// "Habilitar autenticação" ativo. Por isso o corpo do webhook NÃO é confiável
+// e é usado só como gatilho: o servidor consulta a própria Pagar.me (com a
+// chave secreta) e só usa o que ela devolver — código do nosso pedido e o
+// status real da cobrança. Um webhook forjado ("pedido pago") não tem efeito,
+// porque a consulta mostra o status verdadeiro.
+//
+// O Basic Auth continua valendo como camada extra: se o cabeçalho vier com
+// credenciais ERRADAS, a requisição é recusada.
+
+const PAGARME_API = 'https://api.pagar.me/core/v5';
+
+function pagarmeAuthHeader() {
+    const secretKey = process.env.PAGARME_SECRET_KEY;
+    if (!secretKey) return null;
+    return `Basic ${Buffer.from(`${secretKey}:`).toString('base64')}`;
+}
+
+// Comparação em tempo constante (o `!==` vaza, pelo tempo de resposta,
+// quantos caracteres da senha batem).
 function safeCompare(a: string, b: string) {
     const bufA = Buffer.from(a);
     const bufB = Buffer.from(b);
     return bufA.length === bufB.length && timingSafeEqual(bufA, bufB);
 }
 
-/**
- * Limpa o valor da variável de ambiente. Na Vercel é comum colar o valor COM
- * as aspas do .env (`"usuario"`), e aí as aspas viram parte da senha.
- */
+/** Tira aspas coladas junto no valor da variável (comum na Vercel). */
 function cleanEnv(value: string | undefined) {
     const v = (value ?? '').trim();
     const quoted = /^(["'])(.*)\1$/.exec(v);
@@ -47,21 +64,153 @@ function matches(received: string, expected: string) {
     }
 }
 
-async function refundCharge(chargeId: string) {
-    try {
-        const secretKey = process.env.PAGARME_SECRET_KEY;
-        const pagarmeAuth = `Basic ${Buffer.from(`${secretKey}:`).toString('base64')}`;
+/**
+ * true = credenciais certas; false = cabeçalho presente mas ERRADO;
+ * null = sem cabeçalho (ou Basic Auth não configurado no servidor).
+ */
+function checkBasicAuth(request: Request): boolean | null {
+    const user = cleanEnv(process.env.PAGARME_WEBHOOK_USER);
+    const pass = cleanEnv(process.env.PAGARME_WEBHOOK_PASS);
+    const header = request.headers.get('authorization') ?? '';
 
-        await axios.post(
-            `https://api.pagar.me/core/v5/charges/${encodeURIComponent(chargeId)}/refund`,
-            {},
+    if (!header || !user || !pass) return null;
+
+    const received = parseBasicAuth(header);
+    return (
+        !!received && matches(received.user, user) && matches(received.pass, pass)
+    );
+}
+
+/** Erro temporário (rede/Pagar.me fora): o webhook pede reenvio. */
+class PagarmeUnavailable extends Error {}
+
+/** null = não existe na Pagar.me (4xx). Lança PagarmeUnavailable se cair. */
+async function pagarmeGet(path: string, auth: string): Promise<any | null> {
+    let res: Response;
+    try {
+        res = await fetch(`${PAGARME_API}/${path}`, {
+            headers: { Authorization: auth },
+            cache: 'no-store',
+            signal: AbortSignal.timeout(10_000),
+        });
+    } catch {
+        throw new PagarmeUnavailable();
+    }
+
+    if (res.status >= 500 || res.status === 429) throw new PagarmeUnavailable();
+    if (!res.ok) return null;
+    return res.json();
+}
+
+type VerifiedEvent = {
+    /** Id do NOSSO pedido (campo `code` na Pagar.me). */
+    orderId: string;
+    /** Cobrança envolvida no evento, como está AGORA na Pagar.me. */
+    charge: {
+        id: string;
+        status: string;
+        acquirerMessage?: string;
+    } | null;
+};
+
+const asId = (v: unknown) =>
+    typeof v === 'string' && /^[\w-]{1,100}$/.test(v) ? v : null;
+
+/**
+ * Busca na Pagar.me o pedido/cobrança citados no webhook. Retorna null se não
+ * existirem lá (webhook forjado ou de outra conta).
+ */
+async function verifyEvent(
+    type: string,
+    data: any,
+    auth: string,
+): Promise<VerifiedEvent | null> {
+    const id = asId(data?.id);
+    if (!id) return null;
+
+    let order: any = null;
+    let charge: any = null;
+
+    if (type.startsWith('order.')) {
+        order = await pagarmeGet(`orders/${encodeURIComponent(id)}`, auth);
+        if (!order) return null;
+    } else if (type.startsWith('charge.')) {
+        charge = await pagarmeGet(`charges/${encodeURIComponent(id)}`, auth);
+        if (!charge) return null;
+
+        // Id do pedido na Pagar.me: da cobrança consultada ou, se ela não
+        // trouxer, do corpo do webhook — usado só como chave de busca: o
+        // pedido só vale se contiver esta cobrança.
+        const pOrderId = asId(charge.order?.id) ?? asId(data?.order?.id);
+        if (pOrderId) {
+            order = await pagarmeGet(
+                `orders/${encodeURIComponent(pOrderId)}`,
+                auth,
+            );
+            const ownsCharge =
+                Array.isArray(order?.charges) &&
+                order.charges.some((c: any) => c?.id === charge.id);
+            if (!ownsCharge) order = null;
+        }
+    } else {
+        return null;
+    }
+
+    const orderId =
+        asId(order?.code) ??
+        asId(order?.metadata?.order_id) ??
+        asId(charge?.order?.code) ??
+        asId(charge?.code);
+    if (!orderId) return null;
+
+    // Evento de pedido: escolhe a cobrança que combina com o evento.
+    if (!charge) {
+        const charges: any[] = Array.isArray(order?.charges) ? order.charges : [];
+        const wanted = type.endsWith('.paid')
+            ? 'paid'
+            : type.endsWith('.payment_failed')
+              ? 'failed'
+              : type.endsWith('.refunded')
+                ? 'refunded'
+                : null;
+        charge =
+            (wanted && charges.find((c) => c?.status === wanted)) ??
+            charges[charges.length - 1] ??
+            null;
+    }
+
+    return {
+        orderId,
+        charge: asId(charge?.id)
+            ? {
+                  id: charge.id,
+                  status: String(charge.status ?? ''),
+                  acquirerMessage:
+                      charge.last_transaction?.acquirer_message ?? undefined,
+              }
+            : null,
+    };
+}
+
+async function refundCharge(chargeId: string, auth: string) {
+    try {
+        const res = await fetch(
+            `${PAGARME_API}/charges/${encodeURIComponent(chargeId)}/refund`,
             {
+                method: 'POST',
                 headers: {
-                    Authorization: pagarmeAuth,
+                    Authorization: auth,
                     'Content-Type': 'application/json',
                 },
+                body: '{}',
+                signal: AbortSignal.timeout(10_000),
             },
         );
+        if (!res.ok) {
+            console.error(
+                `❌ Pagar.me recusou o estorno da cobrança ${chargeId}: HTTP ${res.status}`,
+            );
+        }
     } catch (refundError) {
         console.error(
             `❌ Erro de comunicação ao tentar estornar no Pagar.me:`,
@@ -72,71 +221,80 @@ async function refundCharge(chargeId: string) {
 
 export async function POST(request: Request) {
     try {
-        const user = cleanEnv(process.env.PAGARME_WEBHOOK_USER);
-        const pass = cleanEnv(process.env.PAGARME_WEBHOOK_PASS);
-        // SEGURANÇA: se as variáveis não estiverem definidas, antes a senha
-        // esperada virava "undefined:undefined". Agora recusa tudo.
-        if (!user || !pass) {
+        const auth = pagarmeAuthHeader();
+        if (!auth) {
             return NextResponse.json(
                 { error: 'Webhook não configurado' },
                 { status: 503 },
             );
         }
 
-        const authHeader = request.headers.get('authorization') ?? '';
-        const received = parseBasicAuth(authHeader);
-        const userOk = !!received && matches(received.user, user);
-        const passOk = !!received && matches(received.pass, pass);
-
-        if (!userOk || !passOk) {
-            // SEGURANÇA: antes logava o cabeçalho recebido E o esperado, ou
-            // seja, a senha do webhook ia parar nos logs. Agora só um
-            // diagnóstico sem segredos (tamanhos e o que bateu).
-            console.warn(
-                '[Webhook Pagar.me] 401:',
-                JSON.stringify({
-                    hasHeader: authHeader.length > 0,
-                    isBasic: /^\s*basic\s/i.test(authHeader),
-                    userOk,
-                    passOk,
-                    receivedUserLength: received?.user.length ?? null,
-                    expectedUserLength: user.length,
-                    receivedPassLength: received?.pass.length ?? null,
-                    expectedPassLength: pass.length,
-                }),
-            );
-
+        // Cabeçalho presente mas com credenciais erradas: recusa.
+        if (checkBasicAuth(request) === false) {
             return NextResponse.json(
                 { error: 'Acesso não autorizado ao webhook' },
                 { status: 401 },
             );
         }
 
-        const body = await request.json();
-        const { type, data } = body;
+        const body = await request.json().catch(() => null);
+        const type = typeof body?.type === 'string' ? body.type : '';
+        const data = body?.data;
 
         console.log(`[Webhook Pagar.me] Evento recebido: ${type}`);
 
-        const orderId =
-            data?.code || data?.metadata?.order_id || data?.order?.code;
+        const handled = [
+            'order.paid',
+            'charge.paid',
+            'order.payment_failed',
+            'charge.payment_failed',
+            'order.refunded',
+            'charge.refunded',
+        ];
+        if (!handled.includes(type)) {
+            console.log(`ℹ️ Evento ${type} ignorado.`);
+            return NextResponse.json({ received: true }, { status: 200 });
+        }
 
-        if (!orderId || typeof orderId !== 'string') {
+        // SEGURANÇA: nada do corpo é usado daqui para baixo, só o que a
+        // Pagar.me confirmar.
+        let verified: VerifiedEvent | null;
+        try {
+            verified = await verifyEvent(type, data, auth);
+        } catch (err) {
+            if (err instanceof PagarmeUnavailable) {
+                // Não confirma o recebimento: a Pagar.me reenvia depois.
+                console.error(
+                    `❌ [Webhook Pagar.me] ${type}: não foi possível consultar a Pagar.me. Pedindo reenvio.`,
+                );
+                return NextResponse.json(
+                    { error: 'Tente novamente' },
+                    { status: 503 },
+                );
+            }
+            throw err;
+        }
+        if (!verified) {
             console.warn(
-                '⚠️ Evento recebido sem identificador de pedido (code/metadata).',
+                `⚠️ [Webhook Pagar.me] ${type}: pedido/cobrança não confirmado na Pagar.me. Ignorado.`,
             );
             return NextResponse.json({ received: true }, { status: 200 });
         }
 
+        const { orderId, charge } = verified;
+
         switch (type) {
             case 'order.paid':
             case 'charge.paid': {
-                const pagarmeOrderId = data?.id || data?.order?.id;
-                const chargeId =
-                    data?.charges?.[0]?.id ||
-                    (type.startsWith('charge.') ? data?.id : null);
+                if (charge?.status !== 'paid') {
+                    console.warn(
+                        `⚠️ ${type} para ${orderId}, mas a cobrança está "${charge?.status}" na Pagar.me. Ignorado.`,
+                    );
+                    break;
+                }
 
                 console.log(
-                    `✅ Pagamento APROVADO para o pedido: ${orderId} (Pagar.me Order: ${pagarmeOrderId})`,
+                    `✅ Pagamento APROVADO para o pedido: ${orderId} (cobrança ${charge.id})`,
                 );
 
                 const findOrder = await prisma.order.findUnique({
@@ -147,14 +305,7 @@ export async function POST(request: Request) {
                     console.warn(
                         `⚠️ Pedido ${orderId} não encontrado no banco. Iniciando estorno automático.`,
                     );
-
-                    if (chargeId) {
-                        await refundCharge(chargeId);
-                    } else {
-                        console.error(
-                            `❌ Não foi possível encontrar o ID da cobrança (chargeId) para realizar o estorno.`,
-                        );
-                    }
+                    await refundCharge(charge.id, auth);
 
                     return NextResponse.json(
                         {
@@ -165,11 +316,11 @@ export async function POST(request: Request) {
                     );
                 }
 
-                // SEGURANÇA/integridade: pedido já cancelado que recebeu
-                // pagamento (ex.: Pix pago depois do cancelamento) é estornado,
-                // em vez de voltar a "pago".
+                // Pedido já cancelado que recebeu pagamento (ex.: Pix pago
+                // depois do cancelamento) é estornado, em vez de voltar a
+                // "pago".
                 if (findOrder.status === 'canceled') {
-                    if (chargeId) await refundCharge(chargeId);
+                    await refundCharge(charge.id, auth);
                     break;
                 }
 
@@ -211,34 +362,31 @@ export async function POST(request: Request) {
                     }),
                 ]);
 
-                revalidatePath('/order/view');
-
                 await prisma.order.update({
                     where: { id: orderId },
-                    data: { status: 'paid', pagarmeid: chargeId },
+                    data: { status: 'paid', pagarmeid: charge.id },
                 });
 
+                revalidatePath('/order/view');
                 break;
             }
 
             case 'order.payment_failed':
             case 'charge.payment_failed': {
-                const failureReason =
-                    data?.charges?.[0]?.last_transaction?.acquirer_message ||
-                    'Transação recusada pela adquirente';
+                if (charge?.status !== 'failed') {
+                    console.warn(
+                        `⚠️ ${type} para ${orderId}, mas a cobrança está "${charge?.status}" na Pagar.me. Ignorado.`,
+                    );
+                    break;
+                }
 
                 console.log(
-                    `❌ Pagamento RECUSADO para o pedido ${orderId}. Motivo: ${failureReason}`,
+                    `❌ Pagamento RECUSADO para o pedido ${orderId}. Motivo: ${charge.acquirerMessage ?? 'Transação recusada pela adquirente'}`,
                 );
 
-                const failedChargeId =
-                    data?.charges?.[0]?.id ||
-                    (type.startsWith('charge.') ? data?.id : null);
-
-                // SEGURANÇA/integridade: antes qualquer falha cancelava o
-                // pedido, inclusive um já PAGO (ex.: falha de uma cobrança
-                // antiga/duplicada). Agora só cancela se ainda aguarda
-                // pagamento e a falha é da cobrança atual.
+                // Só cancela se ainda aguarda pagamento e a falha é da
+                // cobrança atual (não cancela pedido já pago por falha de uma
+                // cobrança antiga/duplicada).
                 await prisma.order.updateMany({
                     where: {
                         id: orderId,
@@ -246,9 +394,7 @@ export async function POST(request: Request) {
                         OR: [
                             { pagarmeid: null },
                             { pagarmeid: 'PROCESSING' },
-                            ...(failedChargeId
-                                ? [{ pagarmeid: failedChargeId }]
-                                : []),
+                            { pagarmeid: charge.id },
                         ],
                     },
                     data: { status: 'canceled' },
@@ -257,12 +403,18 @@ export async function POST(request: Request) {
                 break;
             }
 
-            case 'charge.refunded':
-            case 'order.refunded': {
+            case 'order.refunded':
+            case 'charge.refunded': {
+                if (charge?.status !== 'refunded') {
+                    console.warn(
+                        `⚠️ ${type} para ${orderId}, mas a cobrança está "${charge?.status}" na Pagar.me. Ignorado.`,
+                    );
+                    break;
+                }
+
                 const findOrder = await prisma.order.findUnique({
                     where: { id: orderId },
                 });
-                // Antes quebrava (findOrder!) se o pedido não existisse.
                 if (!findOrder) break;
 
                 await sendEmail({
@@ -281,15 +433,12 @@ export async function POST(request: Request) {
                 revalidatePath('/order/view');
                 break;
             }
-
-            default:
-                console.log(`ℹ️ Evento ${type} processado e ignorado.`);
         }
 
         return NextResponse.json({ received: true }, { status: 200 });
     } catch (error: any) {
         console.error('❌ Erro no processamento do Webhook:', error);
-        // SEGURANÇA: não devolve a mensagem interna do erro para quem chamou.
+        // Não devolve a mensagem interna do erro para quem chamou.
         return NextResponse.json({ received: true }, { status: 200 });
     }
 }
