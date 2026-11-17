@@ -254,7 +254,11 @@ export default function FinishPaymentClientSide({
 
         if (response.success) {
             addToast({ text: 'Sucesso!', type: 'success' });
-            router.push(`/order/view?id=${response.data?.orderid}`);
+            const params = new URLSearchParams({
+                id: String(response.data?.orderid ?? ''),
+                token: String(response.data?.token ?? ''),
+            });
+            router.push(`/order/view?${params.toString()}`);
         } else {
             addToast({
                 text:

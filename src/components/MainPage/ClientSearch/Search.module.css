@@ -25,3 +25,43 @@
         }
     }
 }
+
+/* Busca + botão "Código de barras" lado a lado. */
+.search_area {
+    gap: 1vh;
+
+    /* Celular / tela pequena: o botão vai para baixo da busca. */
+    @media (max-width: 720px) {
+        flex-direction: column;
+    }
+}
+
+.code_button {
+    height: 3.5vh;
+    padding: 0 1.5vh;
+    gap: 0.6vh;
+    border-radius: 5vh;
+    border: 0.3vh solid var(--pink);
+    background: transparent;
+    color: var(--pink);
+    font-family: var(--font-sansation);
+    font-weight: 700;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: 0.2s;
+
+    img {
+        /* Ícone preto -> rosa (mesma cor da borda). */
+        filter: invert(37%) sepia(62%) saturate(2400%) hue-rotate(320deg)
+            brightness(88%);
+    }
+
+    &:hover {
+        background-color: var(--pink);
+        color: var(--white);
+
+        img {
+            filter: invert(100%);
+        }
+    }
+}
