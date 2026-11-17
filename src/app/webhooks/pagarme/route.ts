@@ -55,6 +55,8 @@ export async function POST(request: Request) {
         const expectedAuth = `Basic ${Buffer.from(`${user}:${pass}`).toString('base64')}`;
 
         if (!safeCompare(authHeader, expectedAuth)) {
+            console.log(authHeader, expectedAuth);
+
             return NextResponse.json(
                 { error: 'Acesso não autorizado ao webhook' },
                 { status: 401 },
