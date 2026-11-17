@@ -21,11 +21,30 @@
         }
 
         @media (max-width: 720px) {
-            .step {
-                display: none;
-            }
             justify-content: center;
+            gap: 2vh;
             padding: 0;
+        }
+
+        /* Botão "Buscar por código" (lado esquerdo da barra). */
+        .code_search button {
+            color: var(--white);
+            font-family: var(--font-inter);
+            background: transparent;
+            border: none;
+            gap: 0.5vh;
+            cursor: pointer;
+
+            img {
+                filter: invert(100%);
+            }
+
+            /* No celular só o ícone, para caber com os outros botões. */
+            @media (max-width: 720px) {
+                span {
+                    display: none;
+                }
+            }
         }
 
         .client_controls {

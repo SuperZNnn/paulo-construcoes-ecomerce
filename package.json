@@ -18,6 +18,8 @@
     "@prisma/config": "^7.10.0",
     "@types/jsonwebtoken": "^9.0.10",
     "@types/web-push": "^3.6.4",
+    "@zxing/browser": "^0.2.1",
+    "@zxing/library": "^0.23.0",
     "axios": "^1.20.0",
     "bcrypt": "^6.0.0",
     "firebase": "^12.19.0",
