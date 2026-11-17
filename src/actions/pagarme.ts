@@ -48,6 +48,63 @@ export interface PaymentPayload {
     address?: JsonValue;
     paymentType?: 'credit_card' | 'debit_card'; // Suporte para crédito ou débito
     installments?: number;
+    /**
+     * Endereço da fatura do cartão (pedido no modal de pagamento). Vai só
+     * para a Pagar.me (antifraude) — NÃO é salvo no banco e NÃO muda o
+     * endereço de entrega do pedido.
+     */
+    billingAddress: BillingAddressPayload;
+}
+
+export interface BillingAddressPayload {
+    zipCode: string;
+    street: string;
+    number: string;
+    complement?: string;
+    neighborhood: string;
+    city: string;
+    state: string;
+}
+
+const UFS = [
+    'AC', 'AL', 'AP', 'AM', 'BA', 'CE', 'DF', 'ES', 'GO', 'MA', 'MT', 'MS',
+    'MG', 'PA', 'PB', 'PR', 'PE', 'PI', 'RJ', 'RN', 'RS', 'RO', 'RR', 'SC',
+    'SP', 'SE', 'TO',
+];
+
+/** Valida o endereço de cobrança e converte para o formato da Pagar.me. */
+function toPagarmeBillingAddress(raw: unknown) {
+    const b = (raw ?? {}) as Record<string, unknown>;
+    const text = (v: unknown, max: number) =>
+        typeof v === 'string' ? v.trim().slice(0, max) : '';
+
+    const zip = text(b.zipCode, 9).replace(/\D/g, '');
+    const street = text(b.street, 120);
+    const number = text(b.number, 10);
+    const complement = text(b.complement, 60);
+    const neighborhood = text(b.neighborhood, 60);
+    const city = text(b.city, 60);
+    const state = text(b.state, 2).toUpperCase();
+
+    if (
+        zip.length !== 8 ||
+        street.length < 2 ||
+        !number ||
+        neighborhood.length < 2 ||
+        city.length < 2 ||
+        !UFS.includes(state)
+    )
+        return null;
+
+    return {
+        // Formato da Pagar.me: "Número, Rua, Bairro".
+        line_1: `${number}, ${street}, ${neighborhood}`,
+        ...(complement ? { line_2: complement } : {}),
+        zip_code: zip,
+        city,
+        state,
+        country: 'BR',
+    };
 }
 
 // Mesma regra do modal de pagamento — repetida aqui porque o servidor não pode
@@ -356,11 +413,24 @@ function pagarmeErrorMessage(data: any, fallback: string): string {
           ? (Object.values(errors).flat()[0] as string | undefined)
           : undefined;
 
+    // O banco pode ter APROVADO e a Pagar.me ter reprovado depois (ex.:
+    // antifraude). Nesse caso a mensagem do banco é "Transação aprovada com
+    // sucesso" — mostrar isso num erro confundia o cliente.
+    const bankApproved =
+        tx?.success === true || tx?.acquirer_return_code === '0000';
+    const antifraudStatus = String(tx?.antifraud_response?.status ?? '');
+    const antifraudRejected = ['reproved', 'failed', 'error'].includes(
+        antifraudStatus,
+    );
+
+    if (antifraudRejected)
+        return 'Pagamento não aprovado pela análise de segurança. Tente outro cartão ou pague com Pix.';
+
     return (
         firstError ||
         data?.message ||
-        tx?.acquirer_message ||
         tx?.gateway_response?.errors?.[0]?.message ||
+        (!bankApproved ? tx?.acquirer_message : undefined) ||
         fallback
     );
 }
@@ -383,6 +453,14 @@ export async function processCardPaymentAction(payload: PaymentPayload) {
         installments < 1
     ) {
         return { success: false, error: 'Dados de pagamento inválidos.' };
+    }
+
+    const billingAddress = toPagarmeBillingAddress(payload?.billingAddress);
+    if (!billingAddress) {
+        return {
+            success: false,
+            error: 'Endereço de cobrança do cartão inválido. Confira CEP, rua, número, bairro, cidade e estado.',
+        };
     }
 
     if (!(await rateLimitByIp('card-payment', 10, 15 * 60 * 1000))) {
@@ -478,6 +556,7 @@ export async function processCardPaymentAction(payload: PaymentPayload) {
             /\D/g,
             '',
         );
+        // Entrega: endereço do pedido (definido antes do pagamento).
         const address = pagarmeAddress(dbOrder.address);
 
         const response = await fetch('https://api.pagar.me/core/v5/orders', {
@@ -504,7 +583,8 @@ export async function processCardPaymentAction(payload: PaymentPayload) {
                             number: phoneNumber,
                         },
                     },
-                    address,
+                    // Pagador: endereço de cobrança informado no pagamento.
+                    address: billingAddress,
                 },
                 shipping: {
                     amount: shippingAmountInCents,
@@ -524,7 +604,7 @@ export async function processCardPaymentAction(payload: PaymentPayload) {
                             card_token: cardToken,
                             // Antifraude de produção exige endereço de
                             // cobrança junto do cartão tokenizado.
-                            card: { billing_address: address },
+                            card: { billing_address: billingAddress },
                         },
                     },
                 ],

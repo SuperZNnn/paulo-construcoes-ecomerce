@@ -76,6 +76,32 @@ async function tokenizeCard(card: {
     }
 }
 
+/** Campo do endereço de cobrança (label + erro), no padrão do formulário. */
+function BillingField({
+    id,
+    label,
+    error,
+    className,
+    style,
+    children,
+}: {
+    id: string;
+    label: string;
+    error?: unknown;
+    className?: string;
+    style?: React.CSSProperties;
+    children: React.ReactNode;
+}) {
+    return (
+        <div className={`input_group ${className ?? ''}`} style={style}>
+            <label htmlFor={id}>
+                {label} {error ? <span>{String(error)}</span> : null}
+            </label>
+            {children}
+        </div>
+    );
+}
+
 // Função para calcular o limite de parcelas baseado no preço do item/subcard
 function calculateMaxInstallments(amount: number): number {
     if (amount <= 49) return 1;
@@ -159,6 +185,27 @@ export default function PaymentModal({
                 cardCvv: Yup.string()
                     .required('Obrigatório')
                     .matches(/^\d{3,4}$/, 'CVV inválido'),
+
+                // Endereço da fatura do cartão (só para a Pagar.me).
+                billingZip: Yup.string()
+                    .required('Obrigatório')
+                    .matches(/^\d{5}-\d{3}$/, 'CEP inválido'),
+                billingStreet: Yup.string()
+                    .min(2, 'Muito curto')
+                    .required('Obrigatório'),
+                billingNumber: Yup.string()
+                    .max(10, 'Muito longo')
+                    .required('Obrigatório'),
+                billingComplement: Yup.string().max(60, 'Muito longo'),
+                billingNeighborhood: Yup.string()
+                    .min(2, 'Muito curto')
+                    .required('Obrigatório'),
+                billingCity: Yup.string()
+                    .min(2, 'Muito curto')
+                    .required('Obrigatório'),
+                billingState: Yup.string()
+                    .required('Obrigatório')
+                    .matches(/^[A-Za-z]{2}$/, 'UF inválida'),
             }),
         });
     }, [paymentMethod]);
@@ -259,6 +306,42 @@ export default function PaymentModal({
         setValue('cardCvv', value, { shouldValidate: true });
     };
 
+    const [cepLoading, setCepLoading] = useState(false);
+
+    /** Máscara 00000-000 e, com o CEP completo, preenche pelo ViaCEP. */
+    const handleBillingZipChange = async (
+        event: React.ChangeEvent<HTMLInputElement>,
+    ) => {
+        let value = event.target.value.replace(/\D/g, '').slice(0, 8);
+        const digits = value;
+        if (value.length > 5) value = value.replace(/^(\d{5})(\d{0,3})/, '$1-$2');
+
+        //@ts-ignore
+        setValue('billingZip', value, { shouldValidate: true });
+
+        if (digits.length !== 8) return;
+
+        setCepLoading(true);
+        try {
+            const res = await fetch(`https://viacep.com.br/ws/${digits}/json/`);
+            const cep = await res.json();
+            if (!cep?.erro) {
+                const fill = (field: string, v?: string) => {
+                    //@ts-ignore
+                    if (v) setValue(field, v, { shouldValidate: true });
+                };
+                fill('billingStreet', cep.logradouro);
+                fill('billingNeighborhood', cep.bairro);
+                fill('billingCity', cep.localidade);
+                fill('billingState', cep.uf);
+            }
+        } catch {
+            // ViaCEP fora do ar: o cliente preenche à mão.
+        } finally {
+            setCepLoading(false);
+        }
+    };
+
     const onSubmit = async (data: any, handleClose: () => void) => {
         if (loading) return;
 
@@ -343,6 +426,16 @@ export default function PaymentModal({
                 installments:
                     paymentMethod === 'card_credit' ? installments : 1,
                 cardToken: tokenized.token,
+                // Só para a Pagar.me validar o cartão; não é salvo.
+                billingAddress: {
+                    zipCode: data.billingZip,
+                    street: data.billingStreet,
+                    number: data.billingNumber,
+                    complement: data.billingComplement || undefined,
+                    neighborhood: data.billingNeighborhood,
+                    city: data.billingCity,
+                    state: String(data.billingState).toUpperCase(),
+                },
             };
 
             const response = await processCardPaymentAction(paymentPayload);
@@ -727,6 +820,150 @@ export default function PaymentModal({
                                             />
                                         </div>
                                     </div>
+
+                                    {/* Endereço da FATURA do cartão: só vai
+                                        para a Pagar.me (antifraude). Não é
+                                        salvo e não muda o local de entrega. */}
+                                    <h4
+                                        style={{
+                                            fontFamily: 'var(--font-sansation)',
+                                            marginTop: '1vh',
+                                        }}
+                                    >
+                                        Endereço de cobrança do cartão
+                                    </h4>
+                                    <p
+                                        style={{
+                                            fontFamily: 'var(--font-inter)',
+                                            fontSize: '.75rem',
+                                            opacity: 0.8,
+                                        }}
+                                    >
+                                        O endereço da fatura do cartão. Usado
+                                        só para validar o pagamento — não muda o
+                                        local de entrega.
+                                    </p>
+
+                                    <div
+                                        className='flex_container'
+                                        style={{ padding: 0, gap: '1vh' }}
+                                    >
+                                        <BillingField
+                                            id='billingZip'
+                                            label={
+                                                cepLoading
+                                                    ? 'CEP (buscando...)'
+                                                    : 'CEP'
+                                            }
+                                            error={errors.billingZip?.message}
+                                            className='_50'
+                                        >
+                                            <input
+                                                id='billingZip'
+                                                placeholder='00000-000'
+                                                inputMode='numeric'
+                                                autoComplete='billing postal-code'
+                                                {...register('billingZip', {
+                                                    onChange:
+                                                        handleBillingZipChange,
+                                                })}
+                                            />
+                                        </BillingField>
+                                        <BillingField
+                                            id='billingState'
+                                            label='Estado (UF)'
+                                            error={errors.billingState?.message}
+                                            className='_50'
+                                        >
+                                            <input
+                                                id='billingState'
+                                                placeholder='PE'
+                                                maxLength={2}
+                                                autoComplete='billing address-level1'
+                                                style={{
+                                                    textTransform: 'uppercase',
+                                                }}
+                                                {...register('billingState')}
+                                            />
+                                        </BillingField>
+                                    </div>
+
+                                    <div
+                                        className='flex_container'
+                                        style={{ padding: 0, gap: '1vh' }}
+                                    >
+                                        <BillingField
+                                            id='billingStreet'
+                                            label='Rua'
+                                            error={errors.billingStreet?.message}
+                                            style={{ width: '70%' }}
+                                        >
+                                            <input
+                                                id='billingStreet'
+                                                autoComplete='billing address-line1'
+                                                {...register('billingStreet')}
+                                            />
+                                        </BillingField>
+                                        <BillingField
+                                            id='billingNumber'
+                                            label='Número'
+                                            error={errors.billingNumber?.message}
+                                            style={{ width: '30%' }}
+                                        >
+                                            <input
+                                                id='billingNumber'
+                                                {...register('billingNumber')}
+                                            />
+                                        </BillingField>
+                                    </div>
+
+                                    <div
+                                        className='flex_container'
+                                        style={{ padding: 0, gap: '1vh' }}
+                                    >
+                                        <BillingField
+                                            id='billingNeighborhood'
+                                            label='Bairro'
+                                            error={
+                                                errors.billingNeighborhood
+                                                    ?.message
+                                            }
+                                            className='_50'
+                                        >
+                                            <input
+                                                id='billingNeighborhood'
+                                                {...register(
+                                                    'billingNeighborhood',
+                                                )}
+                                            />
+                                        </BillingField>
+                                        <BillingField
+                                            id='billingCity'
+                                            label='Cidade'
+                                            error={errors.billingCity?.message}
+                                            className='_50'
+                                        >
+                                            <input
+                                                id='billingCity'
+                                                autoComplete='billing address-level2'
+                                                {...register('billingCity')}
+                                            />
+                                        </BillingField>
+                                    </div>
+
+                                    <BillingField
+                                        id='billingComplement'
+                                        label='Complemento (opcional)'
+                                        error={
+                                            errors.billingComplement?.message
+                                        }
+                                        className='_100'
+                                    >
+                                        <input
+                                            id='billingComplement'
+                                            {...register('billingComplement')}
+                                        />
+                                    </BillingField>
                                 </div>
                             )}
 
