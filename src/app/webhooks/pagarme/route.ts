@@ -110,6 +110,8 @@ type VerifiedEvent = {
         id: string;
         status: string;
         acquirerMessage?: string;
+        /** Resultado do antifraude (approved, reproved...). */
+        antifraudStatus?: string;
         /** credit_card, debit_card, pix... (da Pagar.me). */
         paymentMethod: string;
     } | null;
@@ -190,6 +192,9 @@ async function verifyEvent(
                   acquirerMessage:
                       charge.last_transaction?.acquirer_message ?? undefined,
                   paymentMethod: String(charge.payment_method ?? ''),
+                  antifraudStatus:
+                      charge.last_transaction?.antifraud_response?.status ??
+                      undefined,
               }
             : null,
     };
@@ -397,7 +402,7 @@ export async function POST(request: Request) {
                 }
 
                 console.log(
-                    `❌ Pagamento RECUSADO para o pedido ${orderId}. Motivo: ${charge.acquirerMessage ?? 'Transação recusada pela adquirente'}`,
+                    `❌ Pagamento RECUSADO para o pedido ${orderId}. Banco: ${charge.acquirerMessage ?? 'sem mensagem'} | Antifraude: ${charge.antifraudStatus ?? 'n/a'}`,
                 );
 
                 // Só cancela se ainda aguarda pagamento e a falha é da
