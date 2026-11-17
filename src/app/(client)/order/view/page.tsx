@@ -10,6 +10,7 @@ import {
     CardProductList,
     EnableNotificationsButton,
     OrderStatusWatcher,
+    ApprovalCountdown,
     PayButton,
 } from './client';
 import { cookies } from 'next/headers';
@@ -179,6 +180,12 @@ export default async function ({
                     <p>Pedido concluído</p>
                 </div>
             </div>
+
+            {findOrder.status === 'pending' && (
+                <ApprovalCountdown
+                    createdAt={findOrder.createdAt.toISOString()}
+                />
+            )}
 
             <div
                 className={`${eStyles.product_list} flex_container column`}

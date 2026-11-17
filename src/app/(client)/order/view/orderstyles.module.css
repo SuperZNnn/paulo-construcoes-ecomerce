@@ -37,3 +37,25 @@
     bottom: 9vh;
     right: 1.5vh;
 }
+
+/* Aviso "aprovado em até 5 minutos" (pedido em análise). */
+.approval {
+    margin: 1.5vh auto 0;
+    padding: 1.2vh 2vh;
+    max-width: 60vh;
+    border-radius: 1vh;
+    background-color: var(--blue-fs3);
+    font-family: var(--font-inter);
+    text-align: center;
+    gap: 0.5vh;
+
+    strong {
+        font-family: var(--font-sansation);
+        font-size: 1.6rem;
+        letter-spacing: 0.1rem;
+    }
+
+    small {
+        opacity: 0.75;
+    }
+}

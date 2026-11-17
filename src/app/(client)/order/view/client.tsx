@@ -15,6 +15,7 @@ import { JsonValue } from '@prisma/client/runtime/client';
 import { urlBase64ToUint8Array } from '@/utils/conveters';
 import { ScheduleOrderNot } from '@/actions/notifications';
 import { GetOrderStatus } from '@/actions/orders';
+import oStyles from './orderstyles.module.css';
 
 export function CardProductList({
     products,
@@ -375,4 +376,65 @@ export function OrderStatusWatcher({
     }, [orderId, cancelKey, status]);
 
     return null;
+}
+
+/** Prazo prometido para a loja aprovar o pedido. */
+const APPROVAL_WINDOW_MS = 5 * 60 * 1000;
+
+/**
+ * Pedido em análise: mostra "será aprovado em até 5 minutos" com contagem
+ * regressiva a partir da hora em que o pedido foi criado. A página já se
+ * atualiza sozinha quando o pedido é aprovado (OrderStatusWatcher).
+ */
+export function ApprovalCountdown({ createdAt }: { createdAt: string }) {
+    const deadline = new Date(createdAt).getTime() + APPROVAL_WINDOW_MS;
+    // null até montar no navegador (evita diferença servidor x navegador).
+    const [remaining, setRemaining] = useState<number | null>(null);
+
+    useEffect(() => {
+        const update = () => setRemaining(Math.max(deadline - Date.now(), 0));
+        update();
+
+        const interval = setInterval(() => {
+            update();
+            if (Date.now() >= deadline) clearInterval(interval);
+        }, 1000);
+
+        return () => clearInterval(interval);
+    }, [deadline]);
+
+    const late = remaining !== null && remaining <= 0;
+    const totalSeconds = Math.ceil((remaining ?? APPROVAL_WINDOW_MS) / 1000);
+    const minutes = String(Math.floor(totalSeconds / 60)).padStart(2, '0');
+    const seconds = String(totalSeconds % 60).padStart(2, '0');
+
+    return (
+        <div
+            className={`${oStyles.approval} flex_container column`}
+            role='status'
+            aria-live='polite'
+        >
+            {late ? (
+                <>
+                    <p>
+                        Seu pedido está levando um pouco mais que o normal para
+                        ser aprovado.
+                    </p>
+                    <small>
+                        Assim que for aprovado, esta página atualiza sozinha.
+                    </small>
+                </>
+            ) : (
+                <>
+                    <p>Seu pedido será aprovado em até 5 minutos.</p>
+                    <strong>
+                        {remaining === null ? '--:--' : `${minutes}:${seconds}`}
+                    </strong>
+                    <small>
+                        Esta página atualiza sozinha quando for aprovado.
+                    </small>
+                </>
+            )}
+        </div>
+    );
 }

@@ -110,6 +110,8 @@ type VerifiedEvent = {
         id: string;
         status: string;
         acquirerMessage?: string;
+        /** credit_card, debit_card, pix... (da Pagar.me). */
+        paymentMethod: string;
     } | null;
 };
 
@@ -187,6 +189,7 @@ async function verifyEvent(
                   status: String(charge.status ?? ''),
                   acquirerMessage:
                       charge.last_transaction?.acquirer_message ?? undefined,
+                  paymentMethod: String(charge.payment_method ?? ''),
               }
             : null,
     };
@@ -362,9 +365,22 @@ export async function POST(request: Request) {
                     }),
                 ]);
 
+                // Pago no cartão: o cliente pagou o preço de cartão, então o
+                // total do pedido (o que aparece no dashboard) passa a ser
+                // esse. O frete continua separado, no campo `shipping`.
+                const paidWithCard = ['credit_card', 'debit_card'].includes(
+                    charge.paymentMethod,
+                );
+
                 await prisma.order.update({
                     where: { id: orderId },
-                    data: { status: 'paid', pagarmeid: charge.id },
+                    data: {
+                        status: 'paid',
+                        pagarmeid: charge.id,
+                        ...(paidWithCard
+                            ? { totalAmount: findOrder.totalAmountCard }
+                            : {}),
+                    },
                 });
 
                 revalidatePath('/order/view');
