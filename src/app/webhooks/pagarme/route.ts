@@ -5,6 +5,7 @@ import { NewOrder, OrderStatus } from '@/utils/emailgenerator';
 import { SendPendingOrderNot } from '@/lib/pushnotifications';
 import { revalidatePath } from 'next/cache';
 import { timingSafeEqual } from 'crypto';
+import { refundPagarmeCharge } from '@/lib/pagarmerefund';
 
 // ---------------------------------------------------------------------------
 // SEGURANÇA — como o webhook é validado
@@ -198,6 +199,11 @@ async function verifyEvent(
               }
             : null,
     };
+}
+
+/** Status do antifraude que significam "reprovado". */
+function isAntifraudRejected(status: string | undefined) {
+    return ['reproved', 'failed', 'error'].includes(String(status ?? ''));
 }
 
 async function refundCharge(chargeId: string, auth: string) {
@@ -404,6 +410,29 @@ export async function POST(request: Request) {
                 console.log(
                     `❌ Pagamento RECUSADO para o pedido ${orderId}. Banco: ${charge.acquirerMessage ?? 'sem mensagem'} | Antifraude: ${charge.antifraudStatus ?? 'n/a'}`,
                 );
+
+                // Reprovado pelo ANTIFRAUDE: o pedido NÃO é cancelado. Só
+                // garante que o valor volta para o cliente (desfaz a
+                // autorização, se o banco chegou a aprovar) e libera o pedido
+                // para ele tentar de novo (outro cartão ou Pix).
+                if (isAntifraudRejected(charge.antifraudStatus)) {
+                    const refund = await refundPagarmeCharge(charge.id);
+                    if (!refund.ok)
+                        console.error(
+                            `❌ Antifraude reprovou o pedido ${orderId}, mas o estorno da cobrança ${charge.id} falhou: ${refund.message}`,
+                        );
+
+                    await prisma.order.updateMany({
+                        where: { id: orderId, pagarmeid: charge.id },
+                        data: { pagarmeid: null },
+                    });
+
+                    console.log(
+                        `↩️ Pedido ${orderId} mantido (antifraude). Cobrança ${charge.id} estornada/cancelada.`,
+                    );
+                    revalidatePath('/order/view');
+                    break;
+                }
 
                 // Só cancela se ainda aguarda pagamento e a falha é da
                 // cobrança atual (não cancela pedido já pago por falha de uma

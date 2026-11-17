@@ -15,6 +15,7 @@ import { rateLimitByIp } from '@/lib/ratelimit';
 import { isValidEmail, normalizeCart } from '@/utils/security';
 import { isValidCpf } from '@/utils/validators';
 import { getLojaAberta } from '@/lib/loja';
+import { refundPagarmeCharge } from '@/lib/pagarmerefund';
 
 export interface CustomerPayload {
     name: string;
@@ -620,6 +621,23 @@ export async function processCardPaymentAction(payload: PaymentPayload) {
                 response.status,
                 data,
             );
+            // Reprovado pelo antifraude: o banco pode ter autorizado o valor.
+            // Desfaz a cobrança para o dinheiro voltar; o pedido continua
+            // aberto (não é cancelado) para o cliente tentar de novo.
+            const antifraudStatus = String(
+                charge?.last_transaction?.antifraud_response?.status ?? '',
+            );
+            if (
+                charge?.id &&
+                ['reproved', 'failed', 'error'].includes(antifraudStatus)
+            ) {
+                const refund = await refundPagarmeCharge(charge.id);
+                if (!refund.ok)
+                    console.error(
+                        `❌ Antifraude reprovou o pedido ${dbOrder.id}, mas o estorno da cobrança ${charge.id} falhou: ${refund.message}`,
+                    );
+            }
+
             await releaseOrder(dbOrder.id, claim.previousCharge);
             return {
                 success: false,
