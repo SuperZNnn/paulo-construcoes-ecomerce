@@ -152,7 +152,12 @@ export function CancelButton({
         setLoading(false);
 
         if (!response.success) {
-            addToast({ text: 'Erro ao cancelar pedido', type: 'err' });
+            addToast({
+                text:
+                    ('error' in response && response.error) ||
+                    'Erro ao cancelar pedido',
+                type: 'err',
+            });
         }
     };
 

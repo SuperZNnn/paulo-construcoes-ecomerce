@@ -11,8 +11,8 @@ import {
     QueryBarCode,
 } from '@/lib/lojabd';
 import { Products } from '@/generated/prisma/client';
-import axios from 'axios';
 import { revalidatePath } from 'next/cache';
+import { refundPagarmeCharge } from '@/lib/pagarmerefund';
 import { sendEmail } from '@/lib/mailer';
 import { OrderStatus } from '@/utils/emailgenerator';
 import {
@@ -665,6 +665,33 @@ export async function CancelOrder(orderId: string, permissionKey: string) {
                 success: false,
             };
 
+        if (
+            !(CUSTOMER_CANCELABLE as readonly string[]).includes(
+                findOrder.status,
+            )
+        )
+            return { status: 409, success: false };
+        // 'PROCESSING': há um pagamento em andamento agora.
+        if (findOrder.pagarmeid === 'PROCESSING')
+            return {
+                status: 409,
+                success: false,
+                error: 'Há um pagamento em andamento. Tente de novo em instantes.',
+            };
+
+        // ESTORNO PRIMEIRO (antes vinha depois, com o erro só no log: o pedido
+        // ficava cancelado e o dinheiro não voltava). Se falhar, o pedido NÃO
+        // é cancelado e o cliente vê a mensagem.
+        if (findOrder.pagarmeid) {
+            const refund = await refundPagarmeCharge(findOrder.pagarmeid);
+            if (!refund.ok)
+                return {
+                    status: 502,
+                    success: false,
+                    error: 'Não foi possível estornar o pagamento agora. Tente novamente ou fale com a loja.',
+                };
+        }
+
         // SEGURANÇA: update condicional pelo status (evita corrida entre o
         // cliente cancelar e o admin marcar como enviado ao mesmo tempo).
         const updated = await prisma.order.updateMany({
@@ -685,7 +712,8 @@ export async function CancelOrder(orderId: string, permissionKey: string) {
 
         revalidatePath('/order/view');
 
-        await Promise.all([
+        // Aviso à loja: falha aqui não desfaz o cancelamento.
+        await Promise.allSettled([
             sendEmail({
                 message: OrderStatus({
                     name: '',
@@ -699,28 +727,6 @@ export async function CancelOrder(orderId: string, permissionKey: string) {
                 title: 'Pedido cancelado pelo cliente!',
             }),
         ]);
-
-        if (order.pagarmeid) {
-            try {
-                const secretKey = process.env.PAGARME_SECRET_KEY;
-                const pagarmeAuth = `Basic ${Buffer.from(`${secretKey}:`).toString('base64')}`;
-
-                await axios.delete(
-                    `https://api.pagar.me/core/v5/charges/${encodeURIComponent(order.pagarmeid)}`,
-                    {
-                        headers: {
-                            Authorization: pagarmeAuth,
-                            'Content-Type': 'application/json',
-                        },
-                    },
-                );
-            } catch (refundError) {
-                console.error(
-                    `❌ Erro de comunicação ao tentar estornar no Pagar.me:`,
-                    refundError,
-                );
-            }
-        }
 
         return {
             status: 200,
