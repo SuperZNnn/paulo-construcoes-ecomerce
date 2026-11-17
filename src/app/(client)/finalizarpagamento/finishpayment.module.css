@@ -147,3 +147,22 @@
         font-family: var(--font-sansation);
     }
 }
+
+/* Campo do formulário com label acima (dados do cliente / entrega). */
+.field {
+    display: flex;
+    flex-direction: column;
+    gap: 0.3vh;
+    min-width: 0;
+
+    label {
+        font-family: var(--font-inter);
+        font-size: 0.75rem;
+        font-weight: 600;
+        opacity: 0.85;
+    }
+
+    input {
+        width: 100%;
+    }
+}

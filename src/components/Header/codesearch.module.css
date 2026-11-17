@@ -1,0 +1,85 @@
+.modal {
+    border-radius: 0.5vh;
+    overflow: hidden;
+    width: 45vh;
+    max-width: calc(100vw - 2vh);
+    max-height: 90vh;
+    overflow: auto;
+    position: relative;
+    z-index: 2;
+
+    header {
+        background-color: var(--blue);
+        gap: 1vh;
+        padding: 1vh;
+
+        h2 {
+            font-family: var(--font-sansation);
+            font-size: 1rem;
+            color: var(--white);
+            text-align: right;
+        }
+    }
+}
+
+.body {
+    padding: 1.5vh;
+    background-color: var(--white);
+}
+
+.buttons {
+    gap: 1vh;
+    margin-top: 1.5vh;
+    width: 100%;
+
+    button {
+        width: 100%;
+    }
+}
+
+.or {
+    text-align: center;
+    font-family: var(--font-inter);
+    font-size: 0.8rem;
+    opacity: 0.7;
+    margin: 1vh 0;
+}
+
+.camera_button {
+    width: 100%;
+}
+
+.scanner {
+    gap: 1vh;
+}
+
+.video_box {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 1 / 1;
+    background-color: var(--black);
+    border-radius: 0.5vh;
+    overflow: hidden;
+
+    video {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+    }
+}
+
+/* Moldura para ajudar a mirar no código. */
+.aim {
+    position: absolute;
+    inset: 25% 10%;
+    border: 0.3vh solid rgba(255, 255, 255, 0.85);
+    border-radius: 0.5vh;
+    box-shadow: 0 0 0 100vh rgba(0, 0, 0, 0.35);
+    pointer-events: none;
+}
+
+.hint {
+    font-family: var(--font-inter);
+    font-size: 0.8rem;
+    text-align: center;
+}

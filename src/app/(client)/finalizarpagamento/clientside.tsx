@@ -293,15 +293,15 @@ export default function FinishPaymentClientSide({
                     style={{ marginBottom: '1.5rem', gap: '0.5rem' }}
                 >
                     <h4>Dados do Cliente</h4>
-                    <div
-                        className='flex_container'
-                        style={{ gap: '1vh', width: '100%' }}
-                    >
+
+                    <div className={styles.field} style={{ width: '100%' }}>
+                        <label htmlFor='checkout-name'>Nome completo</label>
                         <input
-                            style={{ width: '100%' }}
+                            id='checkout-name'
                             type='text'
                             name='fullname'
-                            placeholder='Nome completo'
+                            autoComplete='name'
+                            placeholder='Ex: Maria da Silva'
                             value={clientData.name}
                             onChange={(e) => {
                                 setClientData((prev) => ({
@@ -312,15 +312,16 @@ export default function FinishPaymentClientSide({
                             className={styles.input_field}
                         />
                     </div>
-                    <div
-                        className='flex_container'
-                        style={{ gap: '1vh', width: '100%' }}
-                    >
+
+                    <div className={styles.field} style={{ width: '100%' }}>
+                        <label htmlFor='checkout-email'>E-mail</label>
                         <input
-                            style={{ width: '100%' }}
+                            id='checkout-email'
                             type='text'
                             name='email'
-                            placeholder='E-mail'
+                            inputMode='email'
+                            autoComplete='email'
+                            placeholder='Ex: maria@email.com'
                             value={clientData.email}
                             onChange={(e) => {
                                 setClientData((prev) => ({
@@ -331,68 +332,103 @@ export default function FinishPaymentClientSide({
                             className={styles.input_field}
                         />
                     </div>
+
                     <div
                         className='flex_container'
                         style={{ gap: '1vh', width: '100%' }}
                     >
-                        <input
-                            style={{ width: '50%' }}
-                            type='text'
-                            name='phone'
-                            inputMode='numeric'
-                            placeholder='(DD) NNNNN-NNNN'
-                            value={clientData.phone}
-                            onChange={handlePhoneChange}
-                            className={styles.input_field}
-                        />
-                        <input
-                            style={{ width: '50%' }}
-                            type='text'
-                            name='cpf'
-                            inputMode='numeric'
-                            placeholder='000.000.000-00'
-                            value={clientData.cpf}
-                            onChange={handleCpfChange}
-                            className={styles.input_field}
-                        />
+                        <div className={styles.field} style={{ width: '50%' }}>
+                            <label htmlFor='checkout-phone'>
+                                Telefone / WhatsApp
+                            </label>
+                            <input
+                                id='checkout-phone'
+                                type='text'
+                                name='phone'
+                                inputMode='numeric'
+                                autoComplete='tel-national'
+                                placeholder='(DD) NNNNN-NNNN'
+                                value={clientData.phone}
+                                onChange={handlePhoneChange}
+                                className={styles.input_field}
+                            />
+                        </div>
+                        <div className={styles.field} style={{ width: '50%' }}>
+                            <label htmlFor='checkout-cpf'>CPF</label>
+                            <input
+                                id='checkout-cpf'
+                                type='text'
+                                name='cpf'
+                                inputMode='numeric'
+                                placeholder='000.000.000-00'
+                                value={clientData.cpf}
+                                onChange={handleCpfChange}
+                                className={styles.input_field}
+                            />
+                        </div>
                     </div>
 
                     {deliveryType === 'home' && (
                         <>
-                            <h4>Endereço de Entrega</h4>
+                            <h4 style={{ marginTop: '1vh' }}>
+                                Endereço de Entrega
+                            </h4>
                             <div
                                 className='flex_container'
                                 style={{ gap: '1vh', width: '100%' }}
                             >
-                                <input
+                                <div
+                                    className={styles.field}
                                     style={{ width: '75%' }}
-                                    type='text'
-                                    name='street'
-                                    placeholder='Nome da Rua'
-                                    value={address.street}
-                                    onChange={handleAddressChange}
-                                    className={styles.input_field}
-                                />
-                                <input
+                                >
+                                    <label htmlFor='checkout-street'>Rua</label>
+                                    <input
+                                        id='checkout-street'
+                                        type='text'
+                                        name='street'
+                                        autoComplete='address-line1'
+                                        placeholder='Ex: Rua das Flores'
+                                        value={address.street}
+                                        onChange={handleAddressChange}
+                                        className={styles.input_field}
+                                    />
+                                </div>
+                                <div
+                                    className={styles.field}
                                     style={{ width: '25%' }}
+                                >
+                                    <label htmlFor='checkout-number'>
+                                        Número
+                                    </label>
+                                    <input
+                                        id='checkout-number'
+                                        type='text'
+                                        name='number'
+                                        placeholder='Ex: 123'
+                                        value={address.number}
+                                        onChange={handleAddressChange}
+                                        className={styles.input_field}
+                                        inputMode='numeric'
+                                    />
+                                </div>
+                            </div>
+                            <div
+                                className={styles.field}
+                                style={{ width: '100%' }}
+                            >
+                                <label htmlFor='checkout-reference'>
+                                    Ponto de referência
+                                </label>
+                                <input
+                                    id='checkout-reference'
                                     type='text'
-                                    name='number'
-                                    placeholder='Número'
-                                    value={address.number}
+                                    name='referencePoint'
+                                    placeholder='Ex: Ao lado da padaria'
+                                    value={address.referencePoint}
                                     onChange={handleAddressChange}
                                     className={styles.input_field}
-                                    inputMode='numeric'
                                 />
                             </div>
-                            <input
-                                style={{ width: '100%' }}
-                                type='text'
-                                name='referencePoint'
-                                placeholder='Ponto de Referência'
-                                value={address.referencePoint}
-                                onChange={handleAddressChange}
-                                className={styles.input_field}
-                            />
                         </>
                     )}
                 </div>
