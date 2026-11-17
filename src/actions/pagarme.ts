@@ -297,6 +297,74 @@ export async function createOrder({
     };
 }
 
+/** Endereço da loja: usado em pedidos "Retire na Loja" (sem endereço). */
+const STORE_ADDRESS = {
+    line_1: '54, Praça Prof. José Mendes, Centro',
+    zip_code: '55870000',
+    city: 'Timbaúba',
+    state: 'PE',
+    country: 'BR',
+};
+
+/**
+ * Endereço no formato da Pagar.me ("Número, Rua"). Antes, em pedidos de
+ * retirada (endereço vazio) ia ", " — aceito no ambiente de teste, mas
+ * recusado em produção (validação/antifraude).
+ */
+function pagarmeAddress(address: unknown) {
+    const a = (address ?? {}) as { street?: unknown; number?: unknown };
+    const street = String(a.street ?? '').trim();
+    const number = String(a.number ?? '').trim();
+
+    if (!street) return STORE_ADDRESS;
+
+    return {
+        ...STORE_ADDRESS,
+        line_1: `${number || 'S/N'}, ${street}`.slice(0, 256),
+    };
+}
+
+/** Motivo detalhado da recusa (antes o log mostrava só "failed"). */
+function logPagarmeFailure(label: string, httpStatus: number, data: any) {
+    const charge = data?.charges?.[0];
+    const tx = charge?.last_transaction;
+
+    console.error(
+        label,
+        JSON.stringify({
+            httpStatus,
+            orderStatus: data?.status,
+            message: data?.message,
+            errors: data?.errors,
+            chargeStatus: charge?.status,
+            transactionStatus: tx?.status,
+            acquirerMessage: tx?.acquirer_message,
+            acquirerReturnCode: tx?.acquirer_return_code,
+            gatewayErrors: tx?.gateway_response?.errors,
+            antifraud: tx?.antifraud_response,
+        }),
+    );
+}
+
+/** Mensagem para o cliente a partir da resposta da Pagar.me. */
+function pagarmeErrorMessage(data: any, fallback: string): string {
+    const tx = data?.charges?.[0]?.last_transaction;
+    const errors = data?.errors;
+    const firstError = Array.isArray(errors)
+        ? errors[0]?.message
+        : errors && typeof errors === 'object'
+          ? (Object.values(errors).flat()[0] as string | undefined)
+          : undefined;
+
+    return (
+        firstError ||
+        data?.message ||
+        tx?.acquirer_message ||
+        tx?.gateway_response?.errors?.[0]?.message ||
+        fallback
+    );
+}
+
 export async function processCardPaymentAction(payload: PaymentPayload) {
     const {
         cartjwt,
@@ -410,6 +478,7 @@ export async function processCardPaymentAction(payload: PaymentPayload) {
             /\D/g,
             '',
         );
+        const address = pagarmeAddress(dbOrder.address);
 
         const response = await fetch('https://api.pagar.me/core/v5/orders', {
             method: 'POST',
@@ -435,19 +504,14 @@ export async function processCardPaymentAction(payload: PaymentPayload) {
                             number: phoneNumber,
                         },
                     },
+                    address,
                 },
                 shipping: {
                     amount: shippingAmountInCents,
                     description: 'Entrega Padrão',
                     recipient_name: dbOrder.customerName,
-                    recipient_phone: phoneNumber,
-                    address: {
-                        line_1: `${(dbOrder.address as any)?.street}, ${(dbOrder.address as any)?.number}`,
-                        zip_code: '55870000',
-                        city: 'Timbaúba',
-                        state: 'PE',
-                        country: 'BR',
-                    },
+                    recipient_phone: `${phoneArea}${phoneNumber}`,
+                    address,
                 },
                 payments: [
                     {
@@ -458,6 +522,9 @@ export async function processCardPaymentAction(payload: PaymentPayload) {
                             installments: safeInstallments,
                             statement_descriptor: 'PAULO CONST',
                             card_token: cardToken,
+                            // Antifraude de produção exige endereço de
+                            // cobrança junto do cartão tokenizado.
+                            card: { billing_address: address },
                         },
                     },
                 ],
@@ -468,15 +535,18 @@ export async function processCardPaymentAction(payload: PaymentPayload) {
         const charge = data?.charges?.[0];
 
         if (!response.ok || data?.status === 'failed' || !charge?.id) {
-            console.error('Erro de API no Pagar.me:', data?.errors ?? data?.status);
+            logPagarmeFailure(
+                'Pagar.me recusou o pagamento com cartão:',
+                response.status,
+                data,
+            );
             await releaseOrder(dbOrder.id, claim.previousCharge);
             return {
                 success: false,
-                error:
-                    data?.errors?.[0]?.message ||
-                    data?.message ||
-                    charge?.last_transaction?.acquirer_message ||
-                    'Erro ao processar pagamento.',
+                error: pagarmeErrorMessage(
+                    data,
+                    'Pagamento recusado. Confira os dados do cartão ou tente outro cartão.',
+                ),
             };
         }
 
@@ -699,14 +769,9 @@ export async function processPixPaymentAction(payload: PixPaymentPayload) {
                     amount: shippingAmountInCents,
                     description: 'Entrega Padrão',
                     recipient_name: dbOrder.customerName,
-                    recipient_phone: cleanPhone,
-                    address: {
-                        line_1: 'Rua das Flores, 123',
-                        zip_code: '01001000',
-                        city: 'São Paulo',
-                        state: 'SP',
-                        country: 'BR',
-                    },
+                    recipient_phone: `${cleanAreaCode}${cleanPhone}`,
+                    // Antes era um endereço fixo de São Paulo (de teste).
+                    address: pagarmeAddress(dbOrder.address),
                 },
                 payments: [
                     {
@@ -722,16 +787,17 @@ export async function processPixPaymentAction(payload: PixPaymentPayload) {
 
         const data = await response.json();
 
-        if (!response.ok) {
-            console.error('Erro de API no Pagar.me:', data?.errors ?? data);
+        if (!response.ok || data?.status === 'failed') {
+            logPagarmeFailure(
+                'Pagar.me recusou o Pix:',
+                response.status,
+                data,
+            );
             await releaseOrder(dbOrder.id, claim.previousCharge);
             return {
                 success: false,
-                status: response.status,
-                error:
-                    data?.errors?.[0]?.message ||
-                    data?.message ||
-                    'Erro ao gerar pagamento Pix.',
+                status: response.ok ? 502 : response.status,
+                error: pagarmeErrorMessage(data, 'Erro ao gerar pagamento Pix.'),
             };
         }
 
@@ -739,6 +805,11 @@ export async function processPixPaymentAction(payload: PixPaymentPayload) {
         const transaction = charge?.last_transaction;
 
         if (!transaction?.qr_code) {
+            logPagarmeFailure(
+                'Pagar.me não devolveu o QR Code Pix:',
+                response.status,
+                data,
+            );
             await releaseOrder(dbOrder.id, claim.previousCharge);
             return {
                 success: false,
