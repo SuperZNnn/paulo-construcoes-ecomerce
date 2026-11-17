@@ -9,6 +9,7 @@ import {
     CancelButton,
     CardProductList,
     EnableNotificationsButton,
+    OrderStatusWatcher,
     PayButton,
 } from './client';
 import { cookies } from 'next/headers';
@@ -67,6 +68,13 @@ export default async function ({
 
     return (
         <section className={`${eStyles.section}`}>
+            {/* Atualiza sozinha quando o admin autoriza ou o pagamento cai. */}
+            <OrderStatusWatcher
+                orderId={findOrder.id}
+                cancelKey={findOrder.cancelKey}
+                status={findOrder.status}
+            />
+
             <h2>
                 <span
                     style={{

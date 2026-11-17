@@ -14,6 +14,7 @@ import PaymentModal from '../../finalizarpagamento/paymodal';
 import { JsonValue } from '@prisma/client/runtime/client';
 import { urlBase64ToUint8Array } from '@/utils/conveters';
 import { ScheduleOrderNot } from '@/actions/notifications';
+import { GetOrderStatus } from '@/actions/orders';
 
 export function CardProductList({
     products,
@@ -278,4 +279,100 @@ export function PayButton({
             )}
         </>
     );
+}
+
+/** Status em que vale a pena esperar uma mudança (admin ou pagamento). */
+const WATCHED_STATUS = ['pending', 'pay_pending'];
+const WATCH_INTERVAL_MS = 10 * 1000;
+/** Para de consultar sozinha depois disso (volta ao focar a aba). */
+const WATCH_MAX_MS = 60 * 60 * 1000;
+
+const STATUS_TOASTS: Record<string, { text: string; type: 'success' | 'err' }> =
+    {
+        pay_pending: {
+            text: 'Pedido autorizado! Você já pode pagar.',
+            type: 'success',
+        },
+        paid: { text: 'Pagamento confirmado!', type: 'success' },
+        sent: { text: 'Seu pedido foi enviado!', type: 'success' },
+        done: { text: 'Pedido concluído!', type: 'success' },
+        canceled: { text: 'O pedido foi cancelado.', type: 'err' },
+    };
+
+/**
+ * Atualiza a página sozinha quando o pedido muda de status: autorizado pelo
+ * admin (pending -> pay_pending) ou pago (webhook: pay_pending -> paid).
+ *
+ * PERFORMANCE: só consulta enquanto o pedido espera algo, a cada 10s, com a
+ * aba visível, por no máximo 1h — e cada consulta lê só o status.
+ */
+export function OrderStatusWatcher({
+    orderId,
+    cancelKey,
+    status,
+}: {
+    orderId: string;
+    cancelKey: string;
+    status: string;
+}) {
+    const router = useRouter();
+    const { addToast } = useToasts();
+
+    useEffect(() => {
+        if (!WATCHED_STATUS.includes(status)) return;
+
+        const startedAt = Date.now();
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        let stopped = false;
+        let checking = false;
+
+        const check = async () => {
+            if (stopped || checking) return;
+            checking = true;
+            try {
+                const current = await GetOrderStatus(orderId, cancelKey);
+                if (stopped || !current || current === status) return;
+
+                stopped = true;
+                const toast = STATUS_TOASTS[current];
+                if (toast) addToast(toast);
+                router.refresh();
+            } catch {
+                // Falha de rede: tenta de novo no próximo ciclo.
+            } finally {
+                checking = false;
+            }
+        };
+
+        const schedule = () => {
+            clearTimeout(timer);
+            if (stopped || document.hidden) return;
+            if (Date.now() - startedAt > WATCH_MAX_MS) return;
+
+            timer = setTimeout(async () => {
+                await check();
+                schedule();
+            }, WATCH_INTERVAL_MS);
+        };
+
+        // Voltou para a aba: confere na hora e retoma as consultas.
+        const onVisibility = () => {
+            if (document.hidden) {
+                clearTimeout(timer);
+                return;
+            }
+            check().then(schedule);
+        };
+
+        document.addEventListener('visibilitychange', onVisibility);
+        schedule();
+
+        return () => {
+            stopped = true;
+            clearTimeout(timer);
+            document.removeEventListener('visibilitychange', onVisibility);
+        };
+    }, [orderId, cancelKey, status]);
+
+    return null;
 }
