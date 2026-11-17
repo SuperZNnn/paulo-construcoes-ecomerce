@@ -15,6 +15,38 @@ function safeCompare(a: string, b: string) {
     return bufA.length === bufB.length && timingSafeEqual(bufA, bufB);
 }
 
+/**
+ * Limpa o valor da variável de ambiente. Na Vercel é comum colar o valor COM
+ * as aspas do .env (`"usuario"`), e aí as aspas viram parte da senha.
+ */
+function cleanEnv(value: string | undefined) {
+    const v = (value ?? '').trim();
+    const quoted = /^(["'])(.*)\1$/.exec(v);
+    return quoted ? quoted[2] : v;
+}
+
+/** Lê "Basic base64(usuario:senha)" (esquema em qualquer caixa). */
+function parseBasicAuth(header: string) {
+    const match = /^\s*basic\s+(\S+)\s*$/i.exec(header);
+    if (!match) return null;
+
+    const decoded = Buffer.from(match[1], 'base64').toString('utf8');
+    const sep = decoded.indexOf(':');
+    if (sep < 0) return null;
+
+    return { user: decoded.slice(0, sep), pass: decoded.slice(sep + 1) };
+}
+
+/** Aceita também o valor codificado em URL (ex.: '#' enviado como '%23'). */
+function matches(received: string, expected: string) {
+    if (safeCompare(received, expected)) return true;
+    try {
+        return safeCompare(decodeURIComponent(received), expected);
+    } catch {
+        return false;
+    }
+}
+
 async function refundCharge(chargeId: string) {
     try {
         const secretKey = process.env.PAGARME_SECRET_KEY;
@@ -40,8 +72,8 @@ async function refundCharge(chargeId: string) {
 
 export async function POST(request: Request) {
     try {
-        const user = process.env.PAGARME_WEBHOOK_USER;
-        const pass = process.env.PAGARME_WEBHOOK_PASS;
+        const user = cleanEnv(process.env.PAGARME_WEBHOOK_USER);
+        const pass = cleanEnv(process.env.PAGARME_WEBHOOK_PASS);
         // SEGURANÇA: se as variáveis não estiverem definidas, antes a senha
         // esperada virava "undefined:undefined". Agora recusa tudo.
         if (!user || !pass) {
@@ -52,10 +84,27 @@ export async function POST(request: Request) {
         }
 
         const authHeader = request.headers.get('authorization') ?? '';
-        const expectedAuth = `Basic ${Buffer.from(`${user}:${pass}`).toString('base64')}`;
+        const received = parseBasicAuth(authHeader);
+        const userOk = !!received && matches(received.user, user);
+        const passOk = !!received && matches(received.pass, pass);
 
-        if (!safeCompare(authHeader, expectedAuth)) {
-            console.log(authHeader, expectedAuth);
+        if (!userOk || !passOk) {
+            // SEGURANÇA: antes logava o cabeçalho recebido E o esperado, ou
+            // seja, a senha do webhook ia parar nos logs. Agora só um
+            // diagnóstico sem segredos (tamanhos e o que bateu).
+            console.warn(
+                '[Webhook Pagar.me] 401:',
+                JSON.stringify({
+                    hasHeader: authHeader.length > 0,
+                    isBasic: /^\s*basic\s/i.test(authHeader),
+                    userOk,
+                    passOk,
+                    receivedUserLength: received?.user.length ?? null,
+                    expectedUserLength: user.length,
+                    receivedPassLength: received?.pass.length ?? null,
+                    expectedPassLength: pass.length,
+                }),
+            );
 
             return NextResponse.json(
                 { error: 'Acesso não autorizado ao webhook' },
