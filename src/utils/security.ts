@@ -1,5 +1,3 @@
-// SEGURANÇA: helpers usados nas correções de segurança.
-
 import { isValidQuantity } from './units';
 
 /** Escapa texto antes de colocar dentro do HTML dos e-mails (evita HTML injection). */
@@ -42,8 +40,7 @@ export const MAX_ITEM_QUANTITY = 999;
 export type SafeCartItem = { productId: string; quantity: number; id: string };
 
 /**
- * SEGURANÇA: o carrinho vem do cliente. Antes ele era assinado/salvo como veio,
- * aceitando quantidade negativa, fracionária, NaN, ids arbitrários etc.
+ * Valida e normaliza o carrinho vindo do cliente.
  * Retorna null se qualquer item for inválido.
  */
 export function normalizeCart(cart: unknown): SafeCartItem[] | null {

@@ -20,11 +20,9 @@ import { isValidProductId } from '@/utils/security';
 import { formatQuantity, normalizeUnit, priceSuffix } from '@/utils/units';
 import { absoluteUrl, jsonLdString, SITE_URL, STORE } from '@/lib/seo';
 
-// PERFORMANCE: ISR. Cada produto é gerado na primeira visita e servido do
-// cache (CDN) por 60s; depois é regerado em segundo plano. Antes cada visita
-// (e cada robô do Google) executava a função e consultava a API.
-// O estoque mostrado pode ter até ~1 min de atraso, mas adicionar ao
-// carrinho / comprar sempre confere o estoque atual (verifyQuant).
+// ISR: cada produto é gerado na primeira visita e servido do cache (CDN) por
+// 60s. O estoque mostrado pode atrasar ~1 min, mas adicionar ao carrinho /
+// comprar sempre confere o estoque atual (verifyQuant).
 export const revalidate = 60;
 export function generateStaticParams() {
     return [];

@@ -17,10 +17,9 @@ const hasLoggedInCookie = () =>
 export default function NavClientSide() {
     const router = useRouter();
 
-    // PERFORMANCE: antes o servidor lia o cookie e buscava o usuário no banco
-    // a cada página, o que impedia qualquer cache. Agora o Header só olha o
-    // indicador de login no navegador. A sessão de verdade (cookie httpOnly)
-    // continua sendo validada no carrinho, checkout e nas actions.
+    // O Header só lê o indicador de login (cookie não sensível) no navegador, para
+    // as páginas públicas poderem ficar em cache. A sessão de verdade (cookie
+    // httpOnly) é validada no carrinho, no checkout e nas actions.
     const [clientChange, setClientChange] = useState<boolean>(false);
 
     useEffect(() => {

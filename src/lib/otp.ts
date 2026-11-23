@@ -1,11 +1,5 @@
-// SEGURANÇA: substitui o antigo src/actions/2fa.ts.
-// Problemas do antigo AuthorizeLogin(code, user?):
-//  - era uma server action pública que aceitava um objeto `user` vindo do
-//    navegador (com TwoFAToken escolhido pelo atacante), e zerava o bloqueio
-//    de qualquer funcionário pelo e-mail;
-//  - quando recebia `user`, não checava o bloqueio nem contava tentativas
-//    erradas → força bruta ilimitada do código de 6 dígitos.
-// Agora é server-only, busca o funcionário no banco e SEMPRE aplica o bloqueio.
+// Verificação do código 2FA (server-only): busca o funcionário no banco e
+// sempre aplica o bloqueio por tentativas erradas.
 import 'server-only';
 
 import { prisma } from './prisma';

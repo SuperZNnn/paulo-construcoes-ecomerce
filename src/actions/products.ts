@@ -52,11 +52,7 @@ export type ProductSummary = {
     estoque: number;
 };
 
-/**
- * PERFORMANCE: "Visitados Recentemente" chamava FetchProductByBarcode +
- * FetchProductImage para CADA produto (até 20 invocações de função por
- * visita à página inicial). Agora é uma chamada só, com cache da API.
- */
+/** Resumo de vários produtos numa chamada só ("Você viu recentemente"), com cache da API. */
 export async function FetchProductsSummary(
     productIds: string[],
 ): Promise<ProductSummary[]> {

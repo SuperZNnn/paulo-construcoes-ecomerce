@@ -61,7 +61,7 @@ export default function MainHeader() {
                     aria-label='Conta e carrinho'
                     className={styles.client_controls}
                 >
-                    {/* PERFORMANCE: login lido no navegador (ver clientside.tsx). */}
+                    {/* Login lido no navegador (ver clientside.tsx). */}
                     <NavClientSide />
                 </nav>
             </div>

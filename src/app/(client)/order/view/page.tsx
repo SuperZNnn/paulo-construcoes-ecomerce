@@ -45,7 +45,6 @@ export default async function ({
             typ: 'session',
         });
 
-        // SEGURANÇA: antes era `if (verifySession)`, que é sempre verdadeiro.
         if (verifySession.success) {
             const findUser = await prisma.user.findUnique({
                 where: { email: (verifySession.data as any).email },
@@ -60,8 +59,7 @@ export default async function ({
         }
     }
 
-    // SEGURANÇA: antes qualquer pessoa com o ID via itens, endereço e telefone
-    // do pedido. Agora precisa do token do e-mail OU ser o dono logado.
+    // Só com o token do e-mail ou sendo o dono logado.
     const havePerm =
         (typeof token === 'string' && findOrder.cancelKey === token) ||
         (!!user && user.email === findOrder.customerEmail);
@@ -94,7 +92,7 @@ export default async function ({
                 </span>
             </h2>
 
-            {/* Linha do tempo: mesmas regras de status de antes. */}
+            {/* Linha do tempo do status do pedido. */}
             <ol
                 aria-label='Situação do pedido'
                 className={`${styles.order_status} ${findOrder.status === 'canceled' ? styles.canceled : ''}`}

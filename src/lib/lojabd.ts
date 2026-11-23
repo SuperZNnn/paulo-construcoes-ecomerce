@@ -1,6 +1,3 @@
-// SEGURANÇA: era 'use server' — QueryDatabase/QueryBarCode viravam endpoints
-// públicos que aceitavam até o parâmetro `token` vindo do navegador.
-// O componente cliente agora usa src/actions/products.ts.
 import 'server-only';
 
 import axios, { AxiosError } from 'axios';
@@ -22,10 +19,8 @@ const IMAGE_CACHE_SECONDS = 300;
 const API_TIMEOUT_MS = 15_000;
 
 // ---------------------------------------------------------------------------
-// Token da API da loja
+// Token da API da loja (fica em memória enquanto a instância estiver viva)
 // ---------------------------------------------------------------------------
-// PERFORMANCE: antes TODA consulta lia o token no banco (uma query a mais por
-// produto). Agora fica em memória enquanto a instância estiver viva.
 
 const globalForLoja = globalThis as unknown as {
     __lojaToken?: string;
@@ -155,10 +150,9 @@ export async function QueryGroup({ key, token, retry }: QueryArgs) {
     return queryProdutos('grupo', key, token, retry);
 }
 
-// PERFORMANCE: versões com cache (compartilhado entre instâncias) para
-// EXIBIÇÃO. A mesma consulta feita várias vezes em sequência (página
-// inicial, página do produto, imagem de prévia, histórico...) vai uma vez
-// só para a API a cada PRODUCT_CACHE_SECONDS. Falhas não ficam em cache.
+// Versões com cache (compartilhado entre instâncias) para EXIBIÇÃO: a mesma
+// consulta vai para a API no máximo 1x a cada PRODUCT_CACHE_SECONDS.
+// Falhas não ficam em cache.
 class QueryFailed extends Error {
     constructor(public result: QueryResult) {
         super('query failed');
@@ -227,7 +221,7 @@ const getGroupImages = unstable_cache(
 
 type Matcher = (descricaoLimpa: string) => boolean;
 
-/** Compila as regras de pattern uma vez por lote (antes: a cada produto). */
+/** Compila as regras de pattern uma vez por lote. */
 function compileRules(rules: { pattern: string; imageKey: string }[]) {
     const compiled: { match: Matcher; imageKey: string }[] = [];
 
@@ -276,9 +270,7 @@ export type ProductImageInput = {
  *  3. Regras de pattern pela descrição                 -> 'patterns/(key)';
  *  4. Imagem padrão.
  *
- * PERFORMANCE: antes era 1 a 3 queries por produto (uma listagem de 100
- * produtos = até 300 queries). Agora são no máximo 3 queries por lote, e
- * duas delas vêm de cache.
+ * No máximo 3 queries por lote (duas delas vêm de cache).
  */
 export async function getProductImageKeys(
     items: ProductImageInput[],

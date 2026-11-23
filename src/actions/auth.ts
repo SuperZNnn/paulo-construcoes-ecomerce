@@ -48,9 +48,7 @@ export async function getSession() {
         status: 200,
         success: true,
         data: decodeToken.data,
-        // SEGURANÇA: removido `raw: token`. Como getSession é uma server action,
-        // devolver o cookie aqui expunha o JWT de sessão ao JavaScript da
-        // página (anulando o httpOnly — um XSS poderia roubar a sessão).
+        // Não devolve o token: getSession é server action e exporia o JWT ao JS da página.
     };
 }
 
@@ -67,7 +65,7 @@ export async function RegisterWaitUser({
 }) {
     await DeleteExpired();
 
-    // SEGURANÇA: validação no servidor (antes só existia no formulário).
+    // Validação no servidor (o formulário pode ser burlado).
     if (
         !isValidEmail(email) ||
         typeof name !== 'string' ||
@@ -437,8 +435,7 @@ export async function TryLogin({
             data: { code: 'INVALID_DATA', message: 'Dados inválidos' },
         };
 
-    // SEGURANÇA: antes não havia limite de tentativas (força bruta de senha).
-    // 10 tentativas por e-mail e 30 por IP a cada 15 minutos.
+    // Limite contra força bruta: 10 tentativas por e-mail e 30 por IP a cada 15 min.
     const [byEmail, byIp] = await Promise.all([
         rateLimit(`login:${email.toLowerCase()}`, 10, 15 * 60 * 1000),
         rateLimitByIp('login', 30, 15 * 60 * 1000),
@@ -515,8 +512,7 @@ export async function TryLogin({
         }
 
         if (findUser.enabledTwoFA) {
-            // SEGURANÇA: token do tipo '2fa' — não é mais aceito como sessão
-            // (antes bastava copiar o cookie 2fa_auth para "session").
+            // Token do tipo '2fa': não vale como sessão até confirmar o código.
             const jwtSession = signToken(
                 { email: findUser.email },
                 '2fa',

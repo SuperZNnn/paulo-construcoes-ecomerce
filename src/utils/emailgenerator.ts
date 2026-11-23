@@ -1,7 +1,5 @@
-// SEGURANÇA: textos vindos do usuário (nome, e-mail) agora passam por
-// escapeHtml / encodeURIComponent. Antes um nome como
-// `<a href="https://golpe">Clique aqui</a>` virava HTML no e-mail enviado
-// pela conta oficial da loja (phishing com a sua marca).
+// Textos vindos do usuário (nome, e-mail) passam por escapeHtml /
+// encodeURIComponent antes de entrar no HTML do e-mail.
 import { escapeHtml } from './security';
 
 export const RegisterUserEmail = ({

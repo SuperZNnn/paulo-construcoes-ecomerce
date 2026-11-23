@@ -63,9 +63,8 @@ export async function ValidateFirebaseToken(idToken: string) {
 
     const { email, name, picture, email_verified } = decodedToken;
 
-    // SEGURANÇA: antes qualquer provedor que devolvesse um e-mail (mesmo não
-    // verificado) logava direto na conta com aquele e-mail → tomada de conta.
-    // Também removemos o fallback "@@UI_<uid>" que criava contas sem e-mail.
+    // Só aceita e-mail verificado pelo provedor (senão daria para entrar na conta
+    // de outra pessoa com o mesmo e-mail).
     if (!email || email_verified !== true) {
         return {
             success: false,
@@ -82,7 +81,7 @@ export async function ValidateFirebaseToken(idToken: string) {
             where: { email },
         });
         if (findAccount) {
-            // SEGURANÇA: o login social pulava o 2FA da conta.
+            // Conta com 2FA: o login social não pula o código.
             if (findAccount.enabledTwoFA) {
                 return {
                     success: false,
@@ -108,8 +107,7 @@ export async function ValidateFirebaseToken(idToken: string) {
             };
         }
 
-        // O e-mail foi verificado pelo provedor, então um cadastro pendente
-        // antigo com esse e-mail pode ser substituído (antes dava erro 500).
+        // O provedor verificou o e-mail: um cadastro pendente antigo com ele pode ser substituído.
         await prisma.waitingUser.deleteMany({ where: { email } });
 
         const createRegister = await prisma.waitingUser.create({

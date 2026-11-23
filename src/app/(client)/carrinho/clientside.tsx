@@ -43,7 +43,6 @@ export function CartList({ data }: { data: CartData[] }) {
 
             if (missingProducts.length === 0) return;
 
-            // PERFORMANCE: uma chamada para todos os itens (antes, uma por item).
             const info = await getProductsInfo(
                 missingProducts.map((item) => item.productId),
             );

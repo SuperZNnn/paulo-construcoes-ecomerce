@@ -87,9 +87,6 @@ export const metadata: Metadata = {
     },
 };
 
-// PERFORMANCE: não chama mais DeleteExpired() aqui (rodava 4 escritas no
-// banco em toda requisição e deixava TODAS as páginas dinâmicas). Ver
-// src/lib/cleanup.ts.
 export default function RootLayout({ children }: LayoutProps<'/'>) {
     return (
         <html

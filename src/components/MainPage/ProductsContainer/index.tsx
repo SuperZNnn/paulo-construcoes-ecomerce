@@ -94,9 +94,8 @@ const LoadingComponent = ({ categorie }: { categorie: Categorie }) => {
 };
 
 const FullComponent = async ({ categorie }: { categorie: Categorie }) => {
-    // PERFORMANCE: a página inicial agora é ISR (ver app/page.tsx), então
-    // isto roda no máximo 1x por minuto, e não a cada visita. As alterações
-    // feitas no admin aparecem em até 1 minuto.
+    // A página inicial é ISR (app/page.tsx): isto roda no máximo 1x por minuto.
+    // Alterações feitas no admin aparecem em até 1 minuto.
     const codes = await getContainerCodes(categorie);
 
     const found = await Promise.all(
@@ -110,8 +109,7 @@ const FullComponent = async ({ categorie }: { categorie: Categorie }) => {
     );
     const valid = found.filter((f) => f !== null);
 
-    // Mesma regra do resto da loja: imagem própria > grupo > pattern.
-    // Um lote só (antes: até 3 queries por produto).
+    // Mesma regra do resto da loja: imagem própria > grupo > pattern (em lote).
     const images = await getProductImageKeys(
         valid.map(({ codbarra, produto }) => ({
             codbarra: produto.codbarra ?? codbarra,

@@ -47,9 +47,8 @@ export interface PixPaymentPayload {
 
 export interface PaymentPayload {
     cartjwt: string;
-    // SEGURANÇA (PCI-DSS): o número do cartão e o CVV NÃO passam mais pelo
-    // nosso servidor. O navegador gera um token direto no Pagar.me (com a
-    // chave pública) e só esse token chega aqui.
+    // PCI-DSS: o número do cartão e o CVV não passam pelo servidor. O navegador
+    // gera um token na Pagar.me (chave pública) e só esse token chega aqui.
     cardToken: string;
     customer: CustomerPayload;
     address?: JsonValue;
@@ -178,10 +177,8 @@ function pagarmeItem(
 }
 
 /**
- * SEGURANÇA: "trava" o pedido antes de cobrar. Só um pagamento por vez
- * consegue passar daqui, e só se o pedido estiver aguardando pagamento.
- * Antes o cartão podia ser cobrado várias vezes no mesmo pedido, ou em pedido
- * já pago/cancelado. Retorna o pagarmeid anterior (ou null) se travou.
+ * Trava o pedido antes de cobrar: só um pagamento por vez e só em pedido
+ * aguardando pagamento. Retorna o pagarmeid anterior (ou null) se travou.
  */
 async function claimOrderForPayment(orderId: string) {
     // Loja fechada: pedidos não pagos são cancelados, nada pode ser cobrado.
@@ -260,7 +257,7 @@ export async function createOrder({
         };
     }
 
-    // SEGURANÇA: endereço precisa ser um objeto pequeno (era salvo como veio).
+    // Endereço precisa ser um objeto pequeno.
     if (
         !address ||
         typeof address !== 'object' ||
@@ -387,9 +384,7 @@ export async function createOrder({
         success: true,
         data: {
             orderid: dbOrder.id,
-            // A página do pedido exige este token (ou o dono logado com o
-            // mesmo e-mail). Sem ele, visitantes eram mandados para a home.
-            // É o mesmo token do link enviado por e-mail a quem fez o pedido.
+            // Token exigido pela página do pedido (o mesmo do link enviado por e-mail).
             token: dbOrder.cancelKey,
         },
     };
@@ -405,9 +400,8 @@ const STORE_ADDRESS = {
 };
 
 /**
- * Endereço no formato da Pagar.me ("Número, Rua"). Antes, em pedidos de
- * retirada (endereço vazio) ia ", " — aceito no ambiente de teste, mas
- * recusado em produção (validação/antifraude).
+ * Endereço no formato da Pagar.me ("Número, Rua"). Pedido de retirada usa o
+ * endereço da loja (produção recusa endereço vazio).
  */
 function pagarmeAddress(address: unknown) {
     const a = (address ?? {}) as { street?: unknown; number?: unknown };
@@ -422,7 +416,7 @@ function pagarmeAddress(address: unknown) {
     };
 }
 
-/** Motivo detalhado da recusa (antes o log mostrava só "failed"). */
+/** Loga o motivo detalhado da recusa da Pagar.me. */
 function logPagarmeFailure(label: string, httpStatus: number, data: any) {
     const charge = data?.charges?.[0];
     const tx = charge?.last_transaction;
@@ -899,7 +893,6 @@ export async function processPixPaymentAction(payload: PixPaymentPayload) {
                     description: 'Entrega Padrão',
                     recipient_name: dbOrder.customerName,
                     recipient_phone: `${cleanAreaCode}${cleanPhone}`,
-                    // Antes era um endereço fixo de São Paulo (de teste).
                     address: pagarmeAddress(dbOrder.address),
                 },
                 payments: [

@@ -1,6 +1,5 @@
 'use client';
 
-// SEGURANÇA: deleteOrder foi removido (cancelava qualquer pedido sem autenticação).
 import { CancelOrder, getProductInfo, updateCart } from '@/actions/commerce';
 import {
     CheckoutProductCard,
@@ -94,8 +93,7 @@ export function CardProductList({
         const handleDelete = async () => {
             if (orderStatus === 'done') return;
 
-            // SEGURANÇA: o cancelamento automático agora exige a cancelKey,
-            // validada no servidor (antes qualquer um cancelava pelo ID).
+            // O cancelamento automático exige a cancelKey (validada no servidor).
             if (cancelKey) await CancelOrder(orderId, cancelKey);
             router.push('/');
         };
