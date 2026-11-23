@@ -14,6 +14,7 @@ const abrev: Record<string, string> = {
     parafuso: 'paraf',
     abracador: 'abrac',
     abracadeira: 'abrac',
+    flexivel: 'flex',
 };
 
 export default function ClientSearch() {
@@ -58,8 +59,7 @@ export default function ClientSearch() {
                     />
                 </button>
             </div>
-
-            {/* Ao lado da busca; em tela pequena fica embaixo (CSS). */}
+            
             <CodeSearch className={styles.code_button} />
         </div>
     );

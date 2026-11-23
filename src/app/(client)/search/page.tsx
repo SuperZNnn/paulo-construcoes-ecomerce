@@ -4,9 +4,8 @@ import { QueryDatabaseCached } from '@/lib/lojabd';
 import { redirect } from 'next/navigation';
 import styles from './searchpage.module.css';
 import { ProductResult, withImages } from './productresult';
+import { matchedWordCount, rankByWords, splitWords } from './rank';
 
-// SEO: resultados de busca interna não devem ser indexados (conteúdo
-// duplicado/infinito), mas o Google pode seguir os links para os produtos.
 export async function generateMetadata({
     searchParams,
 }: {
@@ -27,34 +26,39 @@ export default async function SearchPage({
     const { query } = await searchParams;
     if (!query) redirect('/');
 
-    // PERFORMANCE: buscas repetidas (mesmo termo) vêm do cache por 60s.
-    const findProducts = await QueryDatabaseCached({ key: query });
-    const found: any[] = findProducts.success
-        ? (findProducts.data?.produtos ?? [])
-        : [];
+    const queryWords = splitWords(query);
+
+    const [full, firstWord] = await Promise.all([
+        QueryDatabaseCached({ key: query }),
+        queryWords.length > 1 && queryWords[0].length >= 2
+            ? QueryDatabaseCached({ key: queryWords[0] })
+            : null,
+    ]);
+
+    const fullFound: any[] = full.success ? (full.data?.produtos ?? []) : [];
+    // Da busca pela 1ª palavra, só entra o que casa com pelo menos 2
+    // palavras digitadas (senão viria todo "fio..." da loja).
+    const extraFound: any[] = (
+        firstWord?.success ? (firstWord.data?.produtos ?? []) : []
+    ).filter(
+        (p: any) =>
+            matchedWordCount(p.descricao ?? '', queryWords) >=
+            Math.min(2, queryWords.length),
+    );
+
+    // Junta sem repetir (cópia: os arrays vieram do cache).
+    const seen = new Set<string>();
+    const found = [...fullFound, ...extraFound].filter((p) => {
+        const id = String(p.coditem ?? p.codbarra ?? p.descricao);
+        if (seen.has(id)) return false;
+        seen.add(id);
+        return true;
+    });
 
     if (found.length === 0) redirect('/');
 
-    const searchTerm = query.toLowerCase();
-
-    // Cópia: o array veio do cache e não deve ser alterado.
-    const sorted = [...found].sort((a, b) => {
-        const descA = (a.descricao || '').toLowerCase();
-        const descB = (b.descricao || '').toLowerCase();
-
-        const startsA = descA.startsWith(searchTerm);
-        const startsB = descB.startsWith(searchTerm);
-
-        // Se 'a' começa e 'b' não, 'a' vem primeiro (-1)
-        if (startsA && !startsB) return -1;
-        // Se 'b' começa e 'a' não, 'b' vem primeiro (1)
-        if (!startsA && startsB) return 1;
-
-        // Se ambos começam ou ambos não começam, mantém a ordem original
-        return 0;
-    });
-
-    const products = await withImages(sorted);
+    // Prioridade pelas palavras na ordem digitada.
+    const products = await withImages(rankByWords(found, query));
 
     return (
         <section>
