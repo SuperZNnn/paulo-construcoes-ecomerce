@@ -296,3 +296,15 @@
         }
     }
 }
+
+/* Link do grupo do produto */
+.details a {
+    color: var(--blue);
+    font-weight: 700;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+
+    &:hover {
+        color: var(--blue-dark);
+    }
+}

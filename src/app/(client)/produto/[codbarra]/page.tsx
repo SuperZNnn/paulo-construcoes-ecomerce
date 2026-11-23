@@ -5,7 +5,12 @@ import Image from 'next/image';
 import ShareButton from '@/components/ProductPage/share';
 import { formatCurrencyWithLeadingZero } from '@/utils/conveters';
 import CheckoutActions from './client';
-import { getProductImageKey, QueryBarCodeCached } from '@/lib/lojabd';
+import {
+    getProductImageKey,
+    normalizeGroupName,
+    QueryBarCodeCached,
+} from '@/lib/lojabd';
+import { groupHref, groupTitle } from '@/lib/groups';
 import { Products } from '@/generated/prisma/client';
 import ProductHistory from './history';
 import type { Metadata } from 'next';
@@ -187,6 +192,8 @@ export default async function ProductPage({
     const prices = product.prices as { promo: number; price: number };
     const details = product.details as { marca: string };
     const unit = normalizeUnit(prod.unidade);
+    // Grupo do produto (link para ver os outros produtos do grupo).
+    const grupo = normalizeGroupName(prod.grupo);
     const displayName = cleanName(product.productName);
 
     return (
@@ -244,6 +251,14 @@ export default async function ProductPage({
                     <h1>{displayName}</h1>
 
                     <div className={styles.details}>
+                        {grupo && (
+                            <p>
+                                Grupo:{' '}
+                                <Link href={groupHref(grupo)}>
+                                    {groupTitle(grupo)}
+                                </Link>
+                            </p>
+                        )}
                         <p>Código: {product.code}</p>
                     </div>
 
