@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { formatCurrencyWithLeadingZero } from '@/utils/conveters';
+import { normalizeUnit, priceSuffix } from '@/utils/units';
 import { getProductImageKeys } from '@/lib/lojabd';
 import styles from './searchpage.module.css';
 
@@ -44,6 +45,7 @@ export const ProductResult = ({ data }: { data: any }) => {
 
                 <p style={{ fontSize: '1rem', fontWeight: 'bolder' }}>
                     {formatCurrencyWithLeadingZero(data.valorminimo)}
+                    {priceSuffix(normalizeUnit(data.unidade))}
                 </p>
             </div>
         </Link>

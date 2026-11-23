@@ -6,6 +6,7 @@ import styles from './ProductsContainer.module.css';
 import { FetchProductsSummary, ProductSummary } from '@/actions/products';
 import Link from 'next/link';
 import { formatCurrencyWithLeadingZero } from '@/utils/conveters';
+import { normalizeUnit, priceSuffix } from '@/utils/units';
 
 const MAX_HISTORY = 10;
 
@@ -89,7 +90,10 @@ const ProductCard = ({ product }: { product: ProductSummary }) => (
 
             <h3>{product.name}</h3>
 
-            <p>{formatCurrencyWithLeadingZero(product.price)}</p>
+            <p>
+                {formatCurrencyWithLeadingZero(product.price)}
+                {priceSuffix(normalizeUnit(product.unidade))}
+            </p>
 
             <p className={styles.code}>cod: {product.code}</p>
         </article>

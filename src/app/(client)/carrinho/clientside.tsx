@@ -16,6 +16,12 @@ import { formatCurrencyWithLeadingZero } from '@/utils/conveters';
 import Link from 'next/link';
 import { useRouter } from 'nextjs-toploader/app';
 import { useToasts } from '@/hooks/useToasts/useToasts';
+import {
+    formatQuantity,
+    priceSuffix,
+    unitFromDetails,
+    unitShort,
+} from '@/utils/units';
 
 export function CartList({ data }: { data: CartData[] }) {
     const [dataState, setDataState] = useState<CartData[]>(data);
@@ -146,7 +152,9 @@ const Product = ({
     const details = product?.details as
         { marca: string | null; description: string | null } | undefined;
 
-    const maxStock = product?.estoque ?? Infinity;
+    // Estoque em kg/m pode ser fracionado (20,087 kg); a quantidade é inteira.
+    const maxStock = product ? Math.floor(product.estoque) : Infinity;
+    const unit = unitFromDetails(product?.details);
     const isMaxReached = data.quantity >= maxStock;
     const isMinReached = data.quantity <= 1;
 
@@ -188,7 +196,8 @@ const Product = ({
                             <p className={styles.details}>
                                 - Marca: {details?.marca ?? 'Não informado'}
                                 <br />
-                                Em estoque: {product.estoque}
+                                Em estoque:{' '}
+                                {formatQuantity(product.estoque, unit)}
                                 <br />
                                 Código: {product.code}
                                 <br />
@@ -199,8 +208,16 @@ const Product = ({
                     {product && (
                         <>
                             <p className={styles.price}>
-                                Preço Unitário:{' '}
-                                <b>{formatCurrencyWithLeadingZero(price)}</b>
+                                {unit === 'KG'
+                                    ? 'Preço por kg'
+                                    : unit === 'MT'
+                                      ? 'Preço por metro'
+                                      : 'Preço Unitário'}
+                                :{' '}
+                                <b>
+                                    {formatCurrencyWithLeadingZero(price)}
+                                    {priceSuffix(unit)}
+                                </b>
                             </p>
 
                             <p className={styles.price}>
@@ -267,7 +284,10 @@ const Product = ({
                         /\
                     </button>
 
-                    <p>{data.quantity}</p>
+                    <p>
+                        {data.quantity}
+                        {unit !== 'UN' && ` ${unitShort(unit)}`}
+                    </p>
 
                     <button
                         className='simple_button flex_container'

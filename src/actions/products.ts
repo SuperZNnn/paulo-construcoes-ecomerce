@@ -1,5 +1,6 @@
 'use server';
 
+import { normalizeUnit } from '@/utils/units';
 import {
     getProductImageKey,
     getProductImageKeys,
@@ -29,6 +30,7 @@ export async function FetchProductByBarcode(productId: string) {
         codbarra: p.codbarra,
         qtddisponivel: p.qtddisponivel,
         fabricante: p.fabricante,
+        unidade: normalizeUnit(p.unidade),
         grupo: (p.grupo as string | undefined) ?? null,
     }));
 
@@ -44,6 +46,7 @@ export type ProductSummary = {
     name: string;
     price: number;
     image: string;
+    unidade?: string;
 };
 
 /**
@@ -88,6 +91,7 @@ export async function FetchProductsSummary(
         name: p.descricao,
         price: p.valorminimo,
         image: images[i],
+        unidade: normalizeUnit(p.unidade),
     }));
 }
 
