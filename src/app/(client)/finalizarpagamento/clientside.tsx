@@ -6,7 +6,11 @@ import { CartData, getProductInfo, updateCart } from '@/actions/commerce';
 import { Products } from '@/generated/prisma/client';
 import { Prices } from '@/types/product';
 import { formatCurrencyWithLeadingZero } from '@/utils/conveters';
-import { formatQuantity, unitFromDetails } from '@/utils/units';
+import {
+    formatQuantity,
+    lineTotalCents,
+    unitFromDetails,
+} from '@/utils/units';
 import Image from 'next/image';
 import { useSearchParams } from 'next/navigation';
 import { createOrder } from '@/actions/pagarme';
@@ -132,10 +136,11 @@ export default function FinishPaymentClientSide({
 
             return {
                 subtotalPix:
-                    acc.subtotalPix + prices.price * item.cartItem.quantity,
+                    acc.subtotalPix +
+                    lineTotalCents(prices.price, item.cartItem.quantity) / 100,
                 subtotalCard:
                     acc.subtotalCard +
-                    (prices.promo ?? 0) * item.cartItem.quantity,
+                    lineTotalCents(prices.promo ?? 0, item.cartItem.quantity) / 100,
             };
         },
         { subtotalPix: 0, subtotalCard: 0 },
@@ -515,7 +520,7 @@ export const CheckoutProductCard = ({
 }) => {
     const { cartItem, info, selected } = item;
     const price = info ? (info.prices as Prices).price : 0;
-    const totalPrice = price * cartItem.quantity;
+    const totalPrice = lineTotalCents(price, cartItem.quantity) / 100;
 
     return (
         <div className={`${styles.cart_product} flex_container between`}>

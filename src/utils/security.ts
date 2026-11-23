@@ -1,5 +1,7 @@
 // SEGURANÇA: helpers usados nas correções de segurança.
 
+import { isValidQuantity } from './units';
+
 /** Escapa texto antes de colocar dentro do HTML dos e-mails (evita HTML injection). */
 export function escapeHtml(value: unknown): string {
     return String(value ?? '')
@@ -55,10 +57,12 @@ export function normalizeCart(cart: unknown): SafeCartItem[] | null {
         const { productId, quantity, id } = item as Record<string, unknown>;
 
         if (!isValidProductId(productId)) return null;
+        // Formato geral: positivo, até 3 casas (kg/m podem ser quebrados).
+        // Se o produto é por UNIDADE (inteiro) é conferido onde a unidade
+        // do produto é conhecida (estoque / criação do pedido).
         if (
             typeof quantity !== 'number' ||
-            !Number.isInteger(quantity) ||
-            quantity < 1 ||
+            !isValidQuantity(quantity, 'KG') ||
             quantity > MAX_ITEM_QUANTITY
         )
             return null;
