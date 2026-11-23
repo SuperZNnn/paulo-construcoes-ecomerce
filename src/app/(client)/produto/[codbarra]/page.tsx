@@ -244,7 +244,6 @@ export default async function ProductPage({
                     <h1>{displayName}</h1>
 
                     <div className={styles.details}>
-                        {details?.marca && <p>Marca: {details.marca}</p>}
                         <p>Código: {product.code}</p>
                     </div>
 
