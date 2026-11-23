@@ -23,10 +23,13 @@ let cached: Auth | null = null;
 
 /**
  * Inicia o Firebase Admin na primeira vez que for usado. O pacote é carregado
- * aqui dentro (import dinâmico): se ele não carregar no servidor (ex.: versão
- * do Node antiga — firebase-admin 14 exige Node 22+), o erro é capturado e
- * logado com o motivo, em vez de derrubar a action inteira ("React error
- * #441" / 500 sem mensagem). Lança um Error com o motivo, sem expor a chave.
+ * aqui dentro (import dinâmico): se ele não carregar no servidor, o erro é
+ * capturado e logado com o motivo, em vez de derrubar a action inteira
+ * ("React error #441" / 500 sem mensagem). Lança um Error com o motivo, sem
+ * expor a chave.
+ *
+ * Fica no firebase-admin 13: o 14 usa jwks-rsa 4 -> jose 6 (só ESM), que a
+ * Vercel não carrega ("ERR_REQUIRE_ESM ... jose/dist/webapi/index.js").
  */
 export async function getAdminAuth(): Promise<Auth> {
     if (cached) return cached;
@@ -62,7 +65,7 @@ export async function getAdminAuth(): Promise<Auth> {
         ]);
     } catch (err) {
         throw new Error(
-            `Firebase Admin: o pacote não carregou no servidor (Node ${process.version}; firebase-admin exige Node 22+): ${(err as Error)?.message ?? err}`,
+            `Firebase Admin: o pacote não carregou no servidor (Node ${process.version}): ${(err as Error)?.message ?? err}`,
         );
     }
 
