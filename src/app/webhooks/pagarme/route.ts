@@ -115,6 +115,8 @@ type VerifiedEvent = {
         antifraudStatus?: string;
         /** credit_card, debit_card, pix... (da Pagar.me). */
         paymentMethod: string;
+        /** Parcelas (cartão de crédito). */
+        installments?: number;
     } | null;
 };
 
@@ -193,6 +195,9 @@ async function verifyEvent(
                   acquirerMessage:
                       charge.last_transaction?.acquirer_message ?? undefined,
                   paymentMethod: String(charge.payment_method ?? ''),
+                  installments:
+                      Number(charge.last_transaction?.installments) ||
+                      undefined,
                   antifraudStatus:
                       charge.last_transaction?.antifraud_response?.status ??
                       undefined,
@@ -393,6 +398,30 @@ export async function POST(request: Request) {
                             : {}),
                     },
                 });
+
+                // Forma de pagamento (aparece no admin). Separado de propósito:
+                // se falhar (ex.: coluna ainda não criada no banco), o pedido
+                // continua marcado como pago.
+                if (charge.paymentMethod) {
+                    await prisma.order
+                        .update({
+                            where: { id: orderId },
+                            data: {
+                                paymentMethod: charge.paymentMethod.slice(0, 30),
+                                installments:
+                                    charge.paymentMethod === 'credit_card' &&
+                                    charge.installments
+                                        ? Math.min(Math.trunc(charge.installments), 24)
+                                        : null,
+                            },
+                        })
+                        .catch((err) =>
+                            console.error(
+                                `⚠️ Não foi possível salvar a forma de pagamento do pedido ${orderId}:`,
+                                err?.message ?? err,
+                            ),
+                        );
+                }
 
                 revalidatePath('/order/view');
                 break;
