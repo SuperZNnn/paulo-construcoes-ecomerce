@@ -31,7 +31,7 @@ export async function ValidateFirebaseToken(idToken: string) {
     // configuração, não do cliente: loga o motivo e responde sem quebrar.
     let adminAuth;
     try {
-        adminAuth = getAdminAuth();
+        adminAuth = await getAdminAuth();
     } catch (error) {
         console.error('❌ Login com Google:', (error as Error).message);
         return {

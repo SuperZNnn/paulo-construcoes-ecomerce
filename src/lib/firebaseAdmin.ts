@@ -1,6 +1,5 @@
 import 'server-only';
-import { initializeApp, getApps, getApp, cert, App } from 'firebase-admin/app';
-import { Auth, getAuth } from 'firebase-admin/auth';
+import type { Auth } from 'firebase-admin/auth';
 
 /**
  * Limpa o valor da variável de ambiente. Na Vercel o valor fica EXATAMENTE
@@ -23,11 +22,13 @@ function readPrivateKey() {
 let cached: Auth | null = null;
 
 /**
- * Inicia o Firebase Admin na primeira vez que for usado (antes era no import:
- * um erro na chave derrubava a action inteira com 500, sem mensagem útil).
- * Lança um Error com o motivo, sem expor a chave.
+ * Inicia o Firebase Admin na primeira vez que for usado. O pacote é carregado
+ * aqui dentro (import dinâmico): se ele não carregar no servidor (ex.: versão
+ * do Node antiga — firebase-admin 14 exige Node 22+), o erro é capturado e
+ * logado com o motivo, em vez de derrubar a action inteira ("React error
+ * #441" / 500 sem mensagem). Lança um Error com o motivo, sem expor a chave.
  */
-export function getAdminAuth(): Auth {
+export async function getAdminAuth(): Promise<Auth> {
     if (cached) return cached;
 
     const projectId = cleanEnv(process.env.NEXT_PUBLIC_FIREBASE_AUTH_PROJECT_ID);
@@ -40,7 +41,9 @@ export function getAdminAuth(): Auth {
         !privateKey && 'FIREBASE_PRIVATE_KEY',
     ].filter(Boolean);
     if (missing.length)
-        throw new Error(`Firebase Admin: variável não definida: ${missing.join(', ')}`);
+        throw new Error(
+            `Firebase Admin: variável não definida: ${missing.join(', ')}`,
+        );
 
     if (
         !privateKey.includes('-----BEGIN PRIVATE KEY-----') ||
@@ -50,20 +53,32 @@ export function getAdminAuth(): Auth {
             'Firebase Admin: FIREBASE_PRIVATE_KEY não está no formato "-----BEGIN PRIVATE KEY----- ... -----END PRIVATE KEY-----".',
         );
 
-    let app: App;
+    let appModule: typeof import('firebase-admin/app');
+    let authModule: typeof import('firebase-admin/auth');
     try {
-        app =
+        [appModule, authModule] = await Promise.all([
+            import('firebase-admin/app'),
+            import('firebase-admin/auth'),
+        ]);
+    } catch (err) {
+        throw new Error(
+            `Firebase Admin: o pacote não carregou no servidor (Node ${process.version}; firebase-admin exige Node 22+): ${(err as Error)?.message ?? err}`,
+        );
+    }
+
+    try {
+        const { initializeApp, getApps, getApp, cert } = appModule;
+        const app =
             getApps().length === 0
                 ? initializeApp({
                       credential: cert({ projectId, clientEmail, privateKey }),
                   })
                 : getApp();
+        cached = authModule.getAuth(app);
+        return cached;
     } catch (err) {
         throw new Error(
             `Firebase Admin: credencial inválida (${(err as Error)?.message ?? 'erro desconhecido'}).`,
         );
     }
-
-    cached = getAuth(app);
-    return cached;
 }
