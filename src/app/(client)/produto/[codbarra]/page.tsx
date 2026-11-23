@@ -11,6 +11,7 @@ import ProductHistory from './history';
 import type { Metadata } from 'next';
 import { cache } from 'react';
 import { isValidProductId } from '@/utils/security';
+import { formatQuantity, normalizeUnit, priceSuffix } from '@/utils/units';
 import { absoluteUrl, jsonLdString, SITE_URL, STORE } from '@/lib/seo';
 
 // PERFORMANCE: ISR. Cada produto é gerado na primeira visita e servido do
@@ -179,12 +180,13 @@ export default async function ProductPage({
         code: prod.codbarra,
         type: 'abracadeiras',
         sells: 0,
-        details: { marca: prod.fabricante },
+        details: { marca: prod.fabricante, unidade: normalizeUnit(prod.unidade) },
         needsRestock: false,
     };
 
     const prices = product.prices as { promo: number; price: number };
     const details = product.details as { marca: string };
+    const unit = normalizeUnit(prod.unidade);
 
     return (
         <section className={`flex_container`}>
@@ -235,12 +237,9 @@ export default async function ProductPage({
 
                     <p className={styles.stock}>
                         {product.estoque > 0 && (
-                            <>
-                                {product.estoque} unidade
-                                {product.estoque === 1 ? '' : 's'} em estoque
-                            </>
+                            <>{formatQuantity(product.estoque, unit)} em estoque</>
                         )}
-                        {product.estoque === 0 && <>Sem estoque!</>}
+                        {product.estoque <= 0 && <>Sem estoque!</>}
                     </p>
 
                     <div className={styles.details}>
@@ -256,6 +255,7 @@ export default async function ProductPage({
                                         {formatCurrencyWithLeadingZero(
                                             prices.promo,
                                         )}
+                                        {priceSuffix(unit)}
                                     </span>
                                 </p>
                             )}
@@ -265,6 +265,7 @@ export default async function ProductPage({
                                     {formatCurrencyWithLeadingZero(
                                         prices.price,
                                     )}
+                                    {priceSuffix(unit)}
                                 </span>
                             </p>
                         </>

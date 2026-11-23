@@ -2,13 +2,20 @@
 
 import { useState, useEffect, ChangeEvent } from 'react';
 
+import { Unidade, unitShort } from '@/utils/units';
+
 interface QuantitySelectorProps {
     stock: number;
+    unit?: Unidade;
 }
 
-export default function QuantitySelector({ stock }: QuantitySelectorProps) {
+export default function QuantitySelector({
+    stock,
+    unit = 'UN',
+}: QuantitySelectorProps) {
     const min = 1;
-    const max = Math.max(stock, 1);
+    // Estoque em kg/m pode vir fracionado (20,087); a quantidade é inteira.
+    const max = Math.max(Math.floor(stock), 1);
 
     const [quantity, setQuantity] = useState<number | string>(1);
 
@@ -41,7 +48,7 @@ export default function QuantitySelector({ stock }: QuantitySelectorProps) {
         validateAndAdjust(quantity);
     };
 
-    return (
+    const input = (
         <input
             id='quantity'
             type='number'
@@ -51,6 +58,25 @@ export default function QuantitySelector({ stock }: QuantitySelectorProps) {
             min={min}
             max={max}
             disabled={stock <= 0}
+            aria-label={
+                unit === 'KG'
+                    ? 'Quantidade em quilos'
+                    : unit === 'MT'
+                      ? 'Quantidade em metros'
+                      : 'Quantidade'
+            }
         />
+    );
+
+    // Unidade: fica como sempre foi. Quilo/metro: mostra "kg"/"m" ao lado.
+    if (unit === 'UN') return input;
+
+    return (
+        <span
+            style={{ display: 'inline-flex', alignItems: 'center', gap: '.3rem' }}
+        >
+            {input}
+            <span style={{ fontSize: '.85rem' }}>{unitShort(unit)}</span>
+        </span>
     );
 }

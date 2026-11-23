@@ -1,3 +1,4 @@
+import { normalizeUnit } from '@/utils/units';
 import { prisma } from '@/lib/prisma';
 import styles from './ProductsContainer.module.css';
 import { Products } from '@/generated/prisma/client';
@@ -28,7 +29,7 @@ async function getGroupProducts(grupo: string): Promise<Products[]> {
             prices: { price: produto.valorminimo },
             image: images[i],
             code: String(produto.codbarra),
-            details: {},
+            details: { unidade: normalizeUnit(produto.unidade) },
             type: 'ferramentas',
             needsRestock: false,
             sells: produto.sells,

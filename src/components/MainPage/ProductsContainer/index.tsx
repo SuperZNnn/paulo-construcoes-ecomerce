@@ -3,6 +3,7 @@ import styles from './ProductsContainer.module.css';
 import { Products } from '@/generated/prisma/client';
 import { Prices } from '@/types/product';
 import { formatCurrencyWithLeadingZero } from '@/utils/conveters';
+import { normalizeUnit, priceSuffix, unitFromDetails } from '@/utils/units';
 import { Suspense } from 'react';
 import Link from 'next/link';
 import { getProductImageKeys, QueryBarCodeCached } from '@/lib/lojabd';
@@ -126,7 +127,7 @@ const FullComponent = async ({ categorie }: { categorie: Categorie }) => {
             prices: { price: produto.valorminimo },
             image: images[i],
             code: String(produto.codbarra ?? codbarra),
-            details: {},
+            details: { unidade: normalizeUnit(produto.unidade) },
             type: 'ferramentas',
             needsRestock: false,
             sells: 0,
@@ -186,6 +187,7 @@ export const Product = ({
                             {formatCurrencyWithLeadingZero(
                                 (data.prices as Prices).price,
                             )}
+                            {priceSuffix(unitFromDetails(data.details))}
                         </p>
 
                         <p className={styles.code}>cod: {data.code}</p>

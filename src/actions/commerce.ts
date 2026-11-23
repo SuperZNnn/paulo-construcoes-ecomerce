@@ -15,6 +15,7 @@ import { revalidatePath } from 'next/cache';
 import { refundPagarmeCharge } from '@/lib/pagarmerefund';
 import { sendEmail } from '@/lib/mailer';
 import { OrderStatus } from '@/utils/emailgenerator';
+import { normalizeUnit } from '@/utils/units';
 import {
     isValidProductId,
     MAX_CART_ITEMS,
@@ -452,7 +453,7 @@ export async function getProductInfo(id: string) {
         code: prod.codbarra,
         type: 'abracadeiras',
         sells: 0,
-        details: { marca: prod.fabricante },
+        details: { marca: prod.fabricante, unidade: normalizeUnit(prod.unidade) },
         needsRestock: false,
     };
 
@@ -509,7 +510,7 @@ export async function getProductsInfo(
                   code: prod.codbarra,
                   type: 'abracadeiras',
                   sells: 0,
-                  details: { marca: prod.fabricante },
+                  details: { marca: prod.fabricante, unidade: normalizeUnit(prod.unidade) },
                   needsRestock: false,
               }
             : null;

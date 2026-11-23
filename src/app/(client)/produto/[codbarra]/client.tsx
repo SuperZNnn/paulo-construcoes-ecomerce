@@ -10,10 +10,12 @@ import {
     verifyQuant,
 } from '@/actions/commerce';
 import { useRouter } from 'nextjs-toploader/app';
+import { unitFromDetails } from '@/utils/units';
 
 export default function CheckoutActions({ product }: { product: Products }) {
     const { addToast } = useToasts();
     const router = useRouter();
+    const unit = unitFromDetails(product.details);
 
     const addToCart = async () => {
         const quantity = await verifyQuant(product.id);
@@ -54,9 +56,9 @@ export default function CheckoutActions({ product }: { product: Products }) {
         <div className={`${styles.payment} flex_container between`}>
             <div className='flex_container column clear' style={{ gap: '1vn' }}>
                 <label style={{ height: '2vh', fontSize: '.7rem' }}>
-                    Qnt.:
+                    {unit === 'KG' ? 'Quilos:' : unit === 'MT' ? 'Metros:' : 'Qnt.:'}
                 </label>
-                <QuantitySelector stock={product.estoque} />
+                <QuantitySelector stock={product.estoque} unit={unit} />
             </div>
 
             <button

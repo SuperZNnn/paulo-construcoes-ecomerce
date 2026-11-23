@@ -6,6 +6,7 @@ import { CartData, getProductInfo, updateCart } from '@/actions/commerce';
 import { Products } from '@/generated/prisma/client';
 import { Prices } from '@/types/product';
 import { formatCurrencyWithLeadingZero } from '@/utils/conveters';
+import { formatQuantity, unitFromDetails } from '@/utils/units';
 import Image from 'next/image';
 import { useSearchParams } from 'next/navigation';
 import { createOrder } from '@/actions/pagarme';
@@ -550,7 +551,13 @@ export const CheckoutProductCard = ({
                     className={`${styles.display_info} flex_container column center clear`}
                 >
                     <h4>{info ? info.productName : 'Carregando...'}</h4>
-                    <p>Qtd: {cartItem.quantity}</p>
+                    <p>
+                        Qtd:{' '}
+                        {formatQuantity(
+                            cartItem.quantity,
+                            unitFromDetails(info?.details),
+                        )}
+                    </p>
                 </div>
             </div>
 
