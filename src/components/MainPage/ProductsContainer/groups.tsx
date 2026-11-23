@@ -26,7 +26,7 @@ async function getGroupProducts(grupo: string): Promise<Products[]> {
             id: String(produto.coditem ?? produto.codbarra),
             productName: produto.descricao,
             slug: '',
-            estoque: 1,
+            estoque: Number(produto.qtddisponivel) || 0,
             prices: { price: produto.valorminimo },
             image: images[i],
             code: String(produto.codbarra),

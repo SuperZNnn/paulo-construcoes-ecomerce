@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import styles from './ProductsContainer.module.css';
 import Carousel from './carousel';
+import StockBadge from '@/components/StockBadge';
 // SEGURANÇA: usa as actions públicas validadas em vez do lib/lojabd direto.
 import { FetchProductsSummary, ProductSummary } from '@/actions/products';
 import Link from 'next/link';
@@ -82,12 +83,15 @@ const ProductCard = ({ product }: { product: ProductSummary }) => (
         <article
             className={`${styles.product} flex_container between column clear`}
         >
-            <img
-                src={product.image ?? '/images/default_product.png'}
-                width={128}
-                height={128}
-                alt={`Produto ${product.name}`}
-            />
+            <div className={styles.image_wrap}>
+                <img
+                    src={product.image ?? '/images/default_product.png'}
+                    width={128}
+                    height={128}
+                    alt={`Produto ${product.name}`}
+                />
+                <StockBadge stock={product.estoque} />
+            </div>
 
             <h3>{product.name}</h3>
 

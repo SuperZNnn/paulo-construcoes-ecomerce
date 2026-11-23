@@ -47,6 +47,8 @@ export type ProductSummary = {
     price: number;
     image: string;
     unidade?: string;
+    /** Quantidade disponível (para a tarja de estoque). */
+    estoque: number;
 };
 
 /**
@@ -92,6 +94,7 @@ export async function FetchProductsSummary(
         price: p.valorminimo,
         image: images[i],
         unidade: normalizeUnit(p.unidade),
+        estoque: Number(p.qtddisponivel) || 0,
     }));
 }
 

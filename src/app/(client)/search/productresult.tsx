@@ -3,6 +3,7 @@ import { formatCurrencyWithLeadingZero } from '@/utils/conveters';
 import { normalizeUnit, priceSuffix } from '@/utils/units';
 import { getProductImageKeys } from '@/lib/lojabd';
 import styles from './searchpage.module.css';
+import StockBadge from '@/components/StockBadge';
 
 /**
  * Adiciona `image` a cada produto da API.
@@ -30,14 +31,17 @@ export const ProductResult = ({ data }: { data: any }) => {
             href={`/produto/${data.codbarra}`}
             className={styles.product}
         >
-            <img
-                alt={`Produto ${data.descricao}`}
-                width={160}
-                height={160}
-                src={data.image ?? '/images/default_product.png'}
-                loading='lazy'
-                style={{ objectFit: 'cover' }}
-            />
+            <div className={styles.image_wrap}>
+                <img
+                    alt={`Produto ${data.descricao}`}
+                    width={160}
+                    height={160}
+                    src={data.image ?? '/images/default_product.png'}
+                    loading='lazy'
+                    style={{ objectFit: 'cover' }}
+                />
+                <StockBadge stock={data.qtddisponivel} />
+            </div>
 
             <div className={`${styles.info}`}>
                 <p className={styles.tt}>{data.descricao.replace(/\*$/, '')}</p>

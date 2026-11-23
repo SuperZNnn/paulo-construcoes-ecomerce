@@ -1,0 +1,27 @@
+/* Fica no canto da imagem do card (o pai precisa de position: relative). */
+.badge {
+    position: absolute;
+    top: 8px;
+    left: 8px;
+    z-index: 1;
+    padding: 4px 8px;
+    border-radius: 6px;
+    font-family: var(--font-inter);
+    font-size: 0.72rem;
+    font-weight: 700;
+    line-height: 1.2;
+    white-space: nowrap;
+    color: #ffffff;
+}
+
+.ok {
+    background-color: var(--ok);
+}
+
+.low {
+    background-color: var(--danger);
+}
+
+.out {
+    background-color: #4a4a4a;
+}
