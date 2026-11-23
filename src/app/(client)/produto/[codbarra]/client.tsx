@@ -53,21 +53,27 @@ export default function CheckoutActions({ product }: { product: Products }) {
     };
 
     return (
-        <div className={`${styles.payment} flex_container between`}>
-            <div className='flex_container column clear' style={{ gap: '1vn' }}>
-                <label style={{ height: '2vh', fontSize: '.7rem' }}>
-                    {unit === 'KG' ? 'Quilos:' : unit === 'MT' ? 'Metros:' : 'Qnt.:'}
+        <div className={styles.payment}>
+            <div className={styles.quantity}>
+                <label htmlFor='quantity'>
+                    {unit === 'KG'
+                        ? 'Quantos quilos?'
+                        : unit === 'MT'
+                          ? 'Quantos metros?'
+                          : 'Quantidade'}
                 </label>
                 <QuantitySelector stock={product.estoque} unit={unit} />
+                {unit !== 'UN' && (
+                    <small>Aceita quebrado: 0,5 / 2,4…</small>
+                )}
             </div>
 
-            <button
-                className='simple_button'
-                style={{
-                    position: 'relative',
-                    top: '1vh',
-                }}
+            <div className={styles.buy_buttons}>
 
+            <button
+                type='button'
+                className='simple_button primary_button'
+                disabled={product.estoque <= 0}
                 onClick={async (e) => {
                     const button = e.currentTarget;
 
@@ -93,29 +99,31 @@ export default function CheckoutActions({ product }: { product: Products }) {
                     button.disabled = false;
                 }}
             >
-                Comprar
+                Comprar agora
             </button>
 
             <button
+                type='button'
                 className='simple_button flex_container'
-                style={{
-                    position: 'relative',
-                    top: '1vh',
-                }}
+                disabled={product.estoque <= 0}
                 onClick={addToCart}
             >
                 <img
                     src={'/images/icons/add-to-cart.png'}
-                    width={24}
-                    height={24}
-                    alt='Adicionar ao carrinho'
-                    title='Adicionar ao carrinho'
-                    style={{
-                        filter: 'invert(100%)',
-                        position: 'relative',
-                    }}
+                    width={22}
+                    height={22}
+                    alt=''
+                    style={{ filter: 'invert(100%)' }}
                 />
+                Adicionar ao carrinho
             </button>
+            </div>
+
+            <p className={styles.buy_hint}>
+                &ldquo;Comprar agora&rdquo; vai direto para o pagamento só com
+                este produto. &ldquo;Adicionar ao carrinho&rdquo; guarda para
+                comprar junto com outros.
+            </p>
         </div>
     );
 }

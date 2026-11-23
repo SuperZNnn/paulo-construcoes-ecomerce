@@ -1,29 +1,144 @@
 .data_section {
     position: relative;
-    min-height: 87.5vh;
-    top: 12.5vh;
+    min-height: 70vh;
     background-color: var(--white);
-    padding: 1.5vh;
 }
 
 .product_roll {
-    margin-top: 6vh;
+    margin-top: 32px;
+    display: flex;
+    flex-direction: column;
+    gap: 32px;
 }
 
-/* SEO: título principal (H1) e texto local da página inicial */
+/* Boas-vindas + "Como comprar" */
 .intro {
-    margin-top: 4vh;
-    text-align: center;
+    margin-top: 24px;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 20px;
+
+    @media (max-width: 900px) {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 12px;
+    }
 }
 
-.intro h1 {
-    font-size: 1.25rem;
-    margin-bottom: .5vh;
+.welcome,
+.how_to {
+    background-color: var(--surface);
+    border-radius: 16px;
+    border: 1px solid var(--border);
+    box-shadow: var(--shadow);
+    padding: 28px;
+
+    @media (max-width: 720px) {
+        padding: 18px;
+    }
 }
 
-.intro p {
-    font-size: .9rem;
-    opacity: .8;
-    max-width: 640px;
-    margin: 0 auto;
+.welcome {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 12px;
+
+    h1 {
+        font-family: var(--font-sansation);
+        font-size: 2rem;
+        line-height: 1.15;
+        color: var(--blue);
+
+        @media (max-width: 720px) {
+            font-size: 1.4rem;
+        }
+    }
+
+    p {
+        font-family: var(--font-inter);
+        font-size: 1rem;
+        line-height: 1.55;
+        color: #333;
+    }
+}
+
+.welcome_actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 4px;
+
+    a {
+        display: inline-flex;
+        align-items: center;
+        min-height: 46px;
+        padding: 0 20px;
+        border-radius: 10px;
+        font-family: var(--font-inter);
+        font-weight: 700;
+        font-size: 0.95rem;
+    }
+
+    .main_action {
+        background-color: var(--blue);
+        color: #ffffff;
+
+        &:hover {
+            background-color: var(--blue-dark);
+        }
+    }
+
+    .second_action {
+        border: 2px solid var(--blue);
+        color: var(--blue);
+
+        &:hover {
+            background-color: var(--blue-soft);
+        }
+    }
+}
+
+.how_to {
+    h2 {
+        font-family: var(--font-inter);
+        font-size: 1.2rem;
+        margin-bottom: 16px;
+    }
+
+    ol {
+        list-style: none;
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+    }
+
+    li {
+        display: flex;
+        gap: 14px;
+        align-items: flex-start;
+        font-family: var(--font-inter);
+    }
+
+    .step_number {
+        flex: 0 0 36px;
+        height: 36px;
+        border-radius: 999px;
+        background-color: var(--blue-soft);
+        color: var(--blue);
+        font-weight: 800;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+
+    strong {
+        display: block;
+        font-size: 0.95rem;
+    }
+
+    span.step_text {
+        font-size: 0.9rem;
+        color: var(--text-muted);
+        line-height: 1.45;
+    }
 }

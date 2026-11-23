@@ -7,6 +7,7 @@ import ShareButton from '@/components/ProductPage/share';
 import FinishPaymentClientSide from './clientside';
 import { cookies } from 'next/headers';
 import { prisma } from '@/lib/prisma';
+import PurchaseSteps from '@/components/PurchaseSteps';
 import { getLojaAberta } from '@/lib/loja';
 
 // SEO: página privada, não deve aparecer no Google.
@@ -55,6 +56,8 @@ export default async function ({
 
     return (
         <section className={`${styles.section}`}>
+            <PurchaseSteps current={2} />
+
             <h2>Finalize sua compra</h2>
 
             <article className={styles.buydata}>

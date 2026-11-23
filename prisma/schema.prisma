@@ -68,6 +68,8 @@ model BestSeller {
 model HomeGroup {
   id        String   @id @default(cuid())
   grupo     String   @unique
+  // Título mostrado na loja (opcional). Vazio = nome do grupo.
+  displayName String?
   position  Int      @default(0)
   createdAt DateTime @default(now())
 }

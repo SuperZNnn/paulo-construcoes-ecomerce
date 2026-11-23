@@ -2,6 +2,7 @@
 
 import { DestroySession } from '@/actions/auth';
 import Link from 'next/link';
+import styles from './Header.module.css';
 import { useRouter } from 'nextjs-toploader/app';
 import { useEffect, useState } from 'react';
 
@@ -31,39 +32,31 @@ export default function NavClientSide() {
             {!clientChange && (
                 <>
                     <Link href={'/sso/login'}>
-                        <button className='flex_container'>
-                            <img
-                                src={'/images/icons/login.png'}
-                                alt='Entrar'
-                                width={24}
-                                height={24}
-                            />
-                            Entrar
-                        </button>
+                        <img
+                            src={'/images/icons/login.png'}
+                            alt=''
+                            width={22}
+                            height={22}
+                        />
+                        Entrar
                     </Link>
 
-                    {' | '}
-
                     <Link href={'/sso/register'}>
-                        <button className='flex_container'>
-                            <img
-                                src={'/images/icons/register.png'}
-                                alt='Cadastre-se'
-                                width={24}
-                                height={24}
-                            />
-                            Cadastre-se
-                        </button>
+                        <img
+                            src={'/images/icons/register.png'}
+                            alt=''
+                            width={22}
+                            height={22}
+                        />
+                        <span className={styles.label_small}>Cadastre-se</span>
                     </Link>
                 </>
             )}
 
             {clientChange && (
-                <a
-                    href={'/'}
-                    onClick={async (e) => {
-                        e.preventDefault();
-
+                <button
+                    type='button'
+                    onClick={async () => {
                         await DestroySession();
 
                         setClientChange(false);
@@ -72,30 +65,24 @@ export default function NavClientSide() {
                         document.querySelector('#item_list')?.remove();
                     }}
                 >
-                    <button className='flex_container'>
-                        <img
-                            src={'/images/icons/login.png'}
-                            alt='Cadastre-se'
-                            width={24}
-                            height={24}
-                        />
-                        Sair
-                    </button>
-                </a>
+                    <img
+                        src={'/images/icons/login.png'}
+                        alt=''
+                        width={22}
+                        height={22}
+                    />
+                    Sair
+                </button>
             )}
 
-            {' | '}
-
-            <Link href={'/carrinho'}>
-                <button className='flex_container'>
-                    <img
-                        src={'/images/icons/add-to-cart.png'}
-                        alt='Cadastre-se'
-                        width={24}
-                        height={24}
-                    />
-                    Carrinho
-                </button>
+            <Link href={'/carrinho'} className={styles.cart}>
+                <img
+                    src={'/images/icons/add-to-cart.png'}
+                    alt=''
+                    width={22}
+                    height={22}
+                />
+                Carrinho
             </Link>
         </>
     );

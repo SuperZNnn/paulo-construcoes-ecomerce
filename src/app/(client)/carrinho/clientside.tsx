@@ -263,8 +263,8 @@ const Product = ({
                     className={`${styles.general} flex_container column clear`}
                 >
                     <button
-                        style={{ marginRight: '1vh' }}
-                        className='simple_button'
+                        type='button'
+                        className={`simple_button flex_container ${styles.remove}`}
                         onClick={() => {
                             setCartState((prev) =>
                                 prev.filter((item) => item.id !== data.id),
@@ -274,11 +274,11 @@ const Product = ({
                         <img
                             style={{ filter: 'invert(100%)' }}
                             src='/images/icons/trash.png'
-                            width={24}
-                            height={24}
-                            alt='Remover item do carrinho'
-                            title='Remover item do carrinho'
+                            width={18}
+                            height={18}
+                            alt=''
                         />
+                        Remover
                     </button>
                 </div>
 
@@ -339,8 +339,9 @@ export function FinishButton() {
 
                 router.push(`/finalizarpagamento?cart=${cartjwt.data?.token}`);
             }}
+            className={`simple_button primary_button ${styles.finish_link}`}
         >
-            <button className='simple_button'>Finalizar pagamento</button>
+            Continuar para entrega
         </a>
     );
 }

@@ -28,12 +28,12 @@ export const ProductResult = ({ data }: { data: any }) => {
     return (
         <Link
             href={`/produto/${data.codbarra}`}
-            className={`${styles.product} flex_container clear`}
+            className={styles.product}
         >
             <img
                 alt={`Produto ${data.descricao}`}
-                width={64}
-                height={64}
+                width={160}
+                height={160}
                 src={data.image ?? '/images/default_product.png'}
                 loading='lazy'
                 style={{ objectFit: 'cover' }}
@@ -41,12 +41,15 @@ export const ProductResult = ({ data }: { data: any }) => {
 
             <div className={`${styles.info}`}>
                 <p className={styles.tt}>{data.descricao.replace(/\*$/, '')}</p>
-                <p>Código: {data.codbarra}</p>
+                <p className={styles.code}>Código: {data.codbarra}</p>
 
-                <p style={{ fontSize: '1rem', fontWeight: 'bolder' }}>
+                <p className={styles.price_label}>À vista no Pix</p>
+                <p className={styles.price}>
                     {formatCurrencyWithLeadingZero(data.valorminimo)}
-                    {priceSuffix(normalizeUnit(data.unidade))}
+                    <small>{priceSuffix(normalizeUnit(data.unidade))}</small>
                 </p>
+
+                <span className={styles.see}>Ver produto</span>
             </div>
         </Link>
     );

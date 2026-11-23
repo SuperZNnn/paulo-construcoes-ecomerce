@@ -187,9 +187,10 @@ export default async function ProductPage({
     const prices = product.prices as { promo: number; price: number };
     const details = product.details as { marca: string };
     const unit = normalizeUnit(prod.unidade);
+    const displayName = cleanName(product.productName);
 
     return (
-        <section className={`flex_container`}>
+        <section className={styles.page}>
             <script
                 type='application/ld+json'
                 dangerouslySetInnerHTML={{
@@ -199,19 +200,14 @@ export default async function ProductPage({
 
             <ProductHistory codbarra={codbarra} />
 
-            <nav className={`${styles.info_nav} flex_container`}>
-                <p>
-                    <Link href={`/`}>
-                        <span>Paulo Construções</span>
-                    </Link>{' '}
-                    » <span>{product.productName.replace(/\*$/, '')}</span>
-                </p>
+            <nav aria-label='Você está em' className={styles.info_nav}>
+                <Link href='/'>Início</Link>
+                <span aria-hidden='true'>›</span>
+                <span>{displayName}</span>
             </nav>
 
-            <div className={`${styles.product_container} flex_container clear`}>
-                <div
-                    className={`${styles.image_container} flex_container column clear`}
-                >
+            <div className={styles.product_container}>
+                <div className={styles.image_container}>
                     <img
                         src={product.image ?? '/images/default_product.png'}
                         width={360}
@@ -219,59 +215,92 @@ export default async function ProductPage({
                         alt={`Produto ${product.productName}`}
                         style={{ objectFit: 'cover' }}
                     />
-                    <p>Imagem Ilustrativa</p>
+                    <p>Imagem ilustrativa</p>
                 </div>
 
-                <div className={`${styles.info_container}`}>
-                    <h1>{product.productName.replace(/\*$/, '')}</h1>
-
-                    <div className={`${styles.share} flex_container clear`}>
-                        <ShareButton type='copy' />
-                        <ShareButton
-                            type='whatsapp'
-                            data={{
-                                name: product.productName.replace(/\*$/, ''),
-                            }}
-                        />
+                <div className={styles.info_container}>
+                    <div className={styles.badges}>
+                        {product.estoque > 0 ? (
+                            <span className={styles.stock}>
+                                {formatQuantity(product.estoque, unit)} em
+                                estoque
+                            </span>
+                        ) : (
+                            <span
+                                className={`${styles.stock} ${styles.no_stock}`}
+                            >
+                                Sem estoque!
+                            </span>
+                        )}
+                        {unit !== 'UN' && (
+                            <span className={styles.unit}>
+                                {unit === 'KG'
+                                    ? 'Vendido por quilo (kg)'
+                                    : 'Vendido por metro (m)'}
+                            </span>
+                        )}
                     </div>
 
-                    <p className={styles.stock}>
-                        {product.estoque > 0 && (
-                            <>{formatQuantity(product.estoque, unit)} em estoque</>
-                        )}
-                        {product.estoque <= 0 && <>Sem estoque!</>}
-                    </p>
+                    <h1>{displayName}</h1>
 
                     <div className={styles.details}>
+                        {details?.marca && <p>Marca: {details.marca}</p>}
                         <p>Código: {product.code}</p>
                     </div>
 
                     <div className={styles.price}>
-                        <>
-                            {prices.promo !== prices.price && (
-                                <p className={styles.ini}>
-                                    Cartão:{' '}
-                                    <span>
-                                        {formatCurrencyWithLeadingZero(
-                                            prices.promo,
-                                        )}
-                                        {priceSuffix(unit)}
-                                    </span>
-                                </p>
-                            )}
-                            <p className={styles.actual}>
-                                A vista:{' '}
+                        <div className={styles.actual}>
+                            <p>À vista no Pix · menor preço</p>
+                            <span>
+                                {formatCurrencyWithLeadingZero(prices.price)}
+                                <small>{priceSuffix(unit)}</small>
+                            </span>
+                        </div>
+                        {prices.promo !== prices.price && (
+                            <div className={styles.ini}>
+                                <p>No cartão</p>
                                 <span>
                                     {formatCurrencyWithLeadingZero(
-                                        prices.price,
+                                        prices.promo,
                                     )}
-                                    {priceSuffix(unit)}
+                                    <small>{priceSuffix(unit)}</small>
                                 </span>
-                            </p>
-                        </>
-
-                        <CheckoutActions product={product} />
+                            </div>
+                        )}
                     </div>
+
+                    <CheckoutActions product={product} />
+
+                    <div className={styles.share}>
+                        <ShareButton type='copy' />
+                        <ShareButton
+                            type='whatsapp'
+                            data={{
+                                name: displayName,
+                            }}
+                        />
+                    </div>
+                </div>
+            </div>
+
+            <div className={styles.help}>
+                <div>
+                    <strong>Retire na loja</strong>
+                    <span>Sem frete, na Praça Prof. José Mendes, 54</span>
+                </div>
+                <div>
+                    <strong>Entrega</strong>
+                    <span>A loja informa o frete antes de você pagar</span>
+                </div>
+                <div>
+                    <strong>Dúvidas?</strong>
+                    <a
+                        href='https://wa.me/5581992588252'
+                        target='_blank'
+                        rel='noopener noreferrer'
+                    >
+                        Pergunte no WhatsApp
+                    </a>
                 </div>
             </div>
         </section>
