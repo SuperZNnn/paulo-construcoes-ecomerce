@@ -396,8 +396,7 @@ export default function PaymentModal({
         } else {
             const [expMonth, expYear] = data.cardExpiry.split('/');
 
-            // SEGURANÇA: tokeniza o cartão antes; os dados brutos não vão
-            // mais para o servidor da loja.
+            // Tokeniza o cartão antes: os dados brutos não vão para o servidor da loja.
             const tokenized = await tokenizeCard({
                 number: data.cardNumber,
                 holderName: data.cardName,

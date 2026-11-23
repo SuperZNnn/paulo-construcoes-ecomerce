@@ -39,7 +39,6 @@ export default async function ({
             typ: 'session',
         });
 
-        // SEGURANÇA: antes era `if (verifySession)`, que é sempre verdadeiro.
         if (verifySession.success) {
             const findUser = await prisma.user.findUnique({
                 where: { email: (verifySession.data as any).email },

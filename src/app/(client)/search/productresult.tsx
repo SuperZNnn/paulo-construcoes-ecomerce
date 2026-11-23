@@ -5,12 +5,7 @@ import { getProductImageKeys } from '@/lib/lojabd';
 import styles from './searchpage.module.css';
 import StockBadge from '@/components/StockBadge';
 
-/**
- * Adiciona `image` a cada produto da API.
- * PERFORMANCE: antes cada card buscava a própria imagem (1 a 3 queries por
- * produto — uma busca com 200 resultados virava centenas de queries).
- * Agora é um lote só.
- */
+/** Adiciona `image` a cada produto da API (imagens buscadas em lote). */
 export async function withImages<T extends Record<string, any>>(
     products: T[],
 ): Promise<(T & { image: string })[]> {

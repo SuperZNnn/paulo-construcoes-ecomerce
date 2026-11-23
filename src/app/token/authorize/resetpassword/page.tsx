@@ -25,8 +25,7 @@ export default async function ({
     if (!findToken) redirect('/sso/auth');
 
     const hashToken = (findToken.data as any)?.token;
-    // SEGURANÇA: faltava o await — a Promise era sempre "truthy" e a
-    // validação do token nunca falhava aqui.
+    // SEGURANÇA: verifyToken é assíncrono; sem o await a checagem sempre passaria.
     const validate =
         typeof hashToken === 'string' &&
         (await bcrypt.compare(token, hashToken));

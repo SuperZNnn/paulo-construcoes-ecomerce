@@ -2,9 +2,8 @@ import 'server-only';
 import type { Auth } from 'firebase-admin/auth';
 
 /**
- * Limpa o valor da variável de ambiente. Na Vercel o valor fica EXATAMENTE
- * como foi colado: aspas em volta e "\n" escrito (em vez de quebra de linha)
- * quebravam a chave privada, e o login com Google dava erro 500.
+ * Limpa o valor da variável de ambiente. Na Vercel o valor fica exatamente
+ * como foi colado (aspas em volta, "\n" escrito em vez de quebra de linha).
  */
 function cleanEnv(value: string | undefined) {
     let v = (value ?? '').trim();

@@ -54,8 +54,8 @@ export default function QuantitySelector({
         }
     };
 
-    // Unidade: corrige enquanto digita (como sempre foi). Kg/metro: só ao
-    // sair do campo, senão "0," virava 1 antes de terminar de digitar "0,1".
+    // Unidade: corrige enquanto digita. Kg/metro: só ao sair do campo (senão "0,"
+    // virava 1 antes de terminar de digitar "0,1").
     useEffect(() => {
         if (fraction) return;
         const handler = setTimeout(() => {
@@ -101,7 +101,7 @@ export default function QuantitySelector({
         />
     );
 
-    // Unidade: fica como sempre foi. Quilo/metro: mostra "kg"/"m" ao lado.
+    // Unidade: só o campo. Quilo/metro: mostra "kg"/"m" ao lado.
     if (unit === 'UN') return input;
 
     return (

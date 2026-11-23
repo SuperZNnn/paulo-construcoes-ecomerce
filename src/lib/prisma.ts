@@ -14,7 +14,7 @@ function createPrismaClient() {
     });
 }
 
-// Antes o client nunca era guardado no globalThis: cada recarga do módulo
-// criava um Pool de conexões novo (vazando conexões com o banco).
+// Guarda o client no globalThis para não criar um Pool de conexões novo a cada
+// recarga do módulo.
 export const prisma = globalForPrisma.prisma ?? createPrismaClient();
 globalForPrisma.prisma = prisma;

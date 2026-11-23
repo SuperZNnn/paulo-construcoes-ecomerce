@@ -11,12 +11,9 @@ const s3 = new S3Client({
     },
 });
 
-// PERFORMANCE: antes cada render gerava uma URL assinada diferente (data da
-// assinatura = agora, validade 15 min). Resultado: o navegador nunca
-// aproveitava o cache da imagem e páginas em cache (ISR) ficavam com links
-// vencidos. Agora a assinatura usa o início do dia (UTC) e vale 7 dias
-// (máximo do S3): a mesma imagem tem a MESMA URL o dia inteiro e o link
-// continua válido por pelo menos 6 dias.
+// URL assinada estável: a assinatura usa o início do dia (UTC) e vale 7 dias
+// (máximo do S3). A mesma imagem tem a mesma URL o dia inteiro (o cache do
+// navegador funciona) e páginas em cache (ISR) não ficam com link vencido.
 const DAY_MS = 24 * 60 * 60 * 1000;
 const EXPIRES_IN = 7 * 24 * 60 * 60;
 

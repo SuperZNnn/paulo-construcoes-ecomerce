@@ -6,9 +6,7 @@ import {
     verifyToken,
 } from '@/lib/tokens';
 
-// SEGURANÇA: antes os componentes cliente chamavam setFinishRegisterCookie /
-// setResetPasswordCookie direto de lib/tokens ('use server'), gravando no cookie
-// QUALQUER valor enviado. Agora só aceitamos um token válido do tipo certo.
+// Só grava no cookie um token válido do tipo certo.
 
 export async function StoreFinishRegisterToken(token: string) {
     if (typeof token !== 'string') return { success: false };

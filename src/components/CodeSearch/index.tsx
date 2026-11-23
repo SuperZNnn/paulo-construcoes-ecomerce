@@ -34,9 +34,7 @@ function toProductCode(raw: string): string | null {
 
 /**
  * Celular/tablet (ou tela pequena): mostra a opção de ler com a câmera.
- * Antes exigia `pointer: coarse` E a câmera já liberada pelo navegador; em
- * vários aparelhos (e fora de HTTPS) isso escondia o botão. Agora o botão
- * aparece e, se a câmera não puder ser usada, o cliente vê o motivo.
+ * Se a câmera não puder ser usada, o cliente vê o motivo.
  */
 function isMobileDevice() {
     if (typeof window === 'undefined') return false;

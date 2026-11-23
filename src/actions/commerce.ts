@@ -57,12 +57,8 @@ export async function verifyQuant(productId: string) {
     }
 }
 
-/**
- * SEGURANÇA: confere se cada item do carrinho existe e tem estoque suficiente.
- * Antes o updateCart salvava qualquer quantidade sem consultar o estoque.
- */
+/** Confere se cada item do carrinho existe e tem estoque suficiente. */
 async function checkCartStock(cart: CartData[]) {
-    // PERFORMANCE: consultas em paralelo (antes uma de cada vez).
     const stocks = await Promise.all(
         cart.map((item) => verifyQuant(item.productId)),
     );
@@ -94,7 +90,6 @@ export async function addProductToCart({
     product: string;
     quant: number;
 }) {
-    // SEGURANÇA: antes aceitava quantidade negativa, fracionária ou NaN.
     // Formato geral aqui; inteiro x quebrado é conferido com a unidade do
     // produto logo abaixo.
     if (
@@ -313,9 +308,7 @@ export async function updateCart(rawCart: CartData[]) {
         };
     }
 
-    // SEGURANÇA: o carrinho vem do navegador. Antes era assinado/salvo como
-    // veio (quantidade negativa, fracionária, sem checar estoque), o que
-    // permitia manipular o valor total do pedido.
+    // O carrinho vem do navegador: normaliza e confere o estoque antes de salvar.
     const newCart = normalizeCart(rawCart);
     if (!newCart) {
         return {
@@ -481,8 +474,7 @@ export async function getProductInfo(id: string) {
 }
 
 /**
- * PERFORMANCE: o carrinho chamava getProductInfo uma vez por item (uma
- * invocação de função por produto). Agora é uma chamada para todos.
+ * Dados de vários produtos numa chamada só (carrinho).
  * Retorna um mapa id -> produto; ids sem produto vêm como null.
  */
 export async function getProductsInfo(
@@ -546,7 +538,7 @@ export async function getCartJwtCC({ cart: rawCart }: { cart: CartData[] }) {
         };
     }
 
-    // SEGURANÇA: antes assinava QUALQUER carrinho enviado pelo cliente.
+    // Só assina carrinho válido e com estoque.
     const cart = normalizeCart(rawCart);
     if (!cart || cart.length === 0) {
         return {
@@ -655,13 +647,7 @@ export async function getCartJwt() {
     }
 }
 
-// SEGURANÇA: a função deleteOrder(id) foi REMOVIDA. Ela era uma server action
-// sem nenhuma autenticação: qualquer pessoa com o ID cancelava o pedido.
-// Use CancelOrder(orderId, cancelKey), que exige a chave do pedido.
-
-// SEGURANÇA: status em que o cliente ainda pode cancelar. Antes o servidor
-// cancelava e ESTORNAVA até pedidos já enviados/concluídos (o botão só
-// sumia na tela, mas a action aceitava).
+// Status em que o cliente ainda pode cancelar (validado no servidor).
 const CUSTOMER_CANCELABLE = ['pending', 'pay_pending', 'paid'] as const;
 
 export async function CancelOrder(orderId: string, permissionKey: string) {
@@ -695,9 +681,7 @@ export async function CancelOrder(orderId: string, permissionKey: string) {
                 error: 'Há um pagamento em andamento. Tente de novo em instantes.',
             };
 
-        // ESTORNO PRIMEIRO (antes vinha depois, com o erro só no log: o pedido
-        // ficava cancelado e o dinheiro não voltava). Se falhar, o pedido NÃO
-        // é cancelado e o cliente vê a mensagem.
+        // Estorno primeiro: se falhar, o pedido NÃO é cancelado e o cliente vê a mensagem.
         if (findOrder.pagarmeid) {
             const refund = await refundPagarmeCharge(findOrder.pagarmeid);
             if (!refund.ok)

@@ -1,8 +1,7 @@
-// SEGURANÇA: limitador de tentativas simples (em memória) para login, cadastro,
-// reset de senha, criação de pedido etc. Antes não havia limite nenhum, o que
-// permitia força bruta de senha e usar o Gmail da loja para spam.
-// Obs.: por ser em memória, vale por instância do servidor. Se rodar em várias
-// instâncias/serverless, troque por Redis/Upstash mantendo a mesma assinatura.
+// Limitador de tentativas simples (em memória) para login, cadastro, reset de
+// senha, criação de pedido etc.
+// Obs.: por ser em memória, vale por instância do servidor. Para várias
+// instâncias, troque por Redis/Upstash mantendo a mesma assinatura.
 import 'server-only';
 
 import { headers } from 'next/headers';

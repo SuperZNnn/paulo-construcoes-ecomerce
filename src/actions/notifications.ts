@@ -5,9 +5,6 @@ import { verifyFuncionarioOtp } from '@/lib/otp';
 import { parseSubscription } from '@/lib/pushnotifications';
 import { rateLimitByIp } from '@/lib/ratelimit';
 
-// SEGURANÇA: SendPendingOrderNot foi movido para src/lib/pushnotifications.ts
-// (server-only) para não ser mais chamável pelo navegador.
-
 const MAX_SUBSCRIPTIONS = 20;
 
 export async function ScheduleAdminNotification({
@@ -38,7 +35,7 @@ export async function ScheduleAdminNotification({
         });
         if (!findHolder) return { status: 401, success: false };
 
-        // SEGURANÇA: agora com bloqueio após 5 erros (antes era ilimitado).
+        // Bloqueio após 5 erros.
         const authorize = await verifyFuncionarioOtp(findHolder.id, otp);
         if (!authorize.success) return authorize;
 
@@ -86,8 +83,7 @@ export async function ScheduleOrderNot({
         if (!sub || typeof order !== 'string' || typeof cancelKey !== 'string')
             return { status: 400, success: false };
 
-        // SEGURANÇA: antes bastava o ID do pedido para se inscrever e receber
-        // as atualizações dele. Agora exige a chave do pedido.
+        // Exige a chave do pedido para se inscrever nas atualizações dele.
         const findOrder = await prisma.order.findUnique({
             where: { id: order, cancelKey },
         });

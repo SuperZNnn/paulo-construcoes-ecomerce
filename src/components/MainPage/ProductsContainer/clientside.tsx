@@ -35,8 +35,6 @@ export function HistoryContainer() {
 
         setCodes(history);
 
-        // PERFORMANCE: uma única chamada para todos os produtos
-        // (antes eram 2 chamadas por produto).
         let cancelled = false;
         FetchProductsSummary(history)
             .then((res) => {

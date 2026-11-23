@@ -1,6 +1,4 @@
-// SEGURANÇA: SendPendingOrderNot saiu de src/actions/notifications.ts
-// ('use server'), onde qualquer pessoa podia disparar push para os admins com
-// título/texto arbitrários (phishing). Agora só o servidor chama.
+// Push para os admins: server-only (não pode ser chamado pelo navegador).
 import 'server-only';
 
 import { prisma } from './prisma';
@@ -18,11 +16,7 @@ export type PushSubscriptionJSON = {
     keys: { p256dh: string; auth: string };
 };
 
-/**
- * SEGURANÇA: a inscrição de push vinha como `any` do navegador e era salva no
- * banco como veio (JSON gigante, endpoint http qualquer...). Agora só aceita
- * o formato esperado e endpoint https.
- */
+/** Aceita só inscrição de push no formato esperado e com endpoint https. */
 export function parseSubscription(value: unknown): PushSubscriptionJSON | null {
     if (!value || typeof value !== 'object') return null;
     const v = value as Record<string, any>;

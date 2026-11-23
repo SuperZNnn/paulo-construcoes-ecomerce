@@ -28,9 +28,8 @@ export type RefundResult =
     | { ok: false; message: string };
 
 /**
- * Cancela (não paga) ou estorna (paga) uma cobrança na Pagar.me e CONFERE a
- * resposta. Antes o erro era só logado e o pedido ficava "cancelado" sem o
- * dinheiro ter voltado para o cliente.
+ * Cancela (não paga) ou estorna (paga) uma cobrança na Pagar.me e confere a
+ * resposta.
  */
 export async function refundPagarmeCharge(
     chargeId: string,
@@ -52,10 +51,8 @@ export async function refundPagarmeCharge(
         });
         const data = await res.json().catch(() => null);
 
-        // 2xx = a Pagar.me ACEITOU o cancelamento/estorno. O status pode vir
-        // "processing" enquanto o estorno é processado (no cartão leva um
-        // tempo) — antes isso virava "erro HTTP 200" e o pedido não era
-        // cancelado, mesmo com o dinheiro já devolvido.
+        // 2xx = a Pagar.me aceitou o cancelamento/estorno. O status pode vir
+        // "processing" enquanto o estorno é processado (no cartão leva um tempo).
         if (res.ok) {
             return { ok: true, status: String(data?.status ?? 'processing') };
         }
