@@ -104,7 +104,19 @@ export function LoginForm({ fgPassword }: { fgPassword?: boolean }) {
         button.disabled = true;
         const toast = addToast({ text: 'Carregando Dados', type: 'loading' });
 
-        const res = await ValidateFirebaseToken(login);
+        let res: Awaited<ReturnType<typeof ValidateFirebaseToken>>;
+        try {
+            res = await ValidateFirebaseToken(login);
+        } catch (error) {
+            console.error('Erro no login com Google:', error);
+            setDone(toast!);
+            addToast({
+                text: 'Não foi possível entrar com o Google. Tente novamente.',
+                type: 'err',
+            });
+            button.disabled = false;
+            return;
+        }
         setDone(toast!);
 
         if (res.status === 200) {
@@ -125,7 +137,10 @@ export function LoginForm({ fgPassword }: { fgPassword?: boolean }) {
                 `/sso/finishregister${redirect ? `?redirect=${redirect}` : ''}`,
             );
         } else {
-            addToast({ text: 'Erro Interno! Tente novamente.', type: 'err' });
+            addToast({
+                text: res.data?.message || 'Erro Interno! Tente novamente.',
+                type: 'err',
+            });
             button.disabled = false;
         }
     };

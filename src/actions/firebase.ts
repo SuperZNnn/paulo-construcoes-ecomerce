@@ -1,6 +1,6 @@
 'use server';
 
-import { adminAuth } from '@/lib/firebaseAdmin';
+import { getAdminAuth } from '@/lib/firebaseAdmin';
 import { prisma } from '@/lib/prisma';
 import { setFinishRegisterCookie, setSessionToken, signToken } from '@/lib/tokens';
 import { rateLimitByIp } from '@/lib/ratelimit';
@@ -26,6 +26,24 @@ export async function ValidateFirebaseToken(idToken: string) {
             status: 429,
             data: { code: 'TOO_MANY_REQUESTS', message: 'Tente mais tarde' },
         };
+
+    // Configuração do servidor (chave do Firebase Admin). Erro aqui é da
+    // configuração, não do cliente: loga o motivo e responde sem quebrar.
+    let adminAuth;
+    try {
+        adminAuth = getAdminAuth();
+    } catch (error) {
+        console.error('❌ Login com Google:', (error as Error).message);
+        return {
+            success: false,
+            status: 500,
+            data: {
+                code: 'FIREBASE_NOT_CONFIGURED',
+                message:
+                    'Login com Google indisponível no momento. Entre com e-mail e senha.',
+            },
+        };
+    }
 
     let decodedToken;
     try {

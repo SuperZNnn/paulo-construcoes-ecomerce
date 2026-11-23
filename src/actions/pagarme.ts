@@ -9,7 +9,7 @@ import { NewOrder, OrderStatus } from '@/utils/emailgenerator';
 import { cookies } from 'next/headers';
 import { signToken } from '@/lib/tokens';
 import { getSession } from './auth';
-// SEGURANÇA: agora vem de um módulo server-only (não é mais endpoint público).
+
 import { SendPendingOrderNot } from '@/lib/pushnotifications';
 import { rateLimitByIp } from '@/lib/ratelimit';
 import { isValidEmail, normalizeCart } from '@/utils/security';
