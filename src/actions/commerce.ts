@@ -15,7 +15,7 @@ import { revalidatePath } from 'next/cache';
 import { refundPagarmeCharge } from '@/lib/pagarmerefund';
 import { sendEmail } from '@/lib/mailer';
 import { OrderStatus } from '@/utils/emailgenerator';
-import { normalizeUnit } from '@/utils/units';
+import { isValidQuantity, normalizeUnit, roundQty } from '@/utils/units';
 import {
     isValidProductId,
     MAX_CART_ITEMS,
@@ -46,6 +46,7 @@ export async function verifyQuant(productId: string) {
             status: 200,
             data: {
                 quantity: prodFind.data.produtos[0].qtddisponivel,
+                unit: normalizeUnit(prodFind.data.produtos[0].unidade),
             },
         };
     } catch {
@@ -68,7 +69,11 @@ async function checkCartStock(cart: CartData[]) {
     return cart.every((item, i) => {
         const stock = stocks[i];
         return (
-            stock.success && stock.data && item.quantity <= stock.data.quantity
+            stock.success &&
+            stock.data &&
+            // Unidade: só inteiro. Kg/metro: aceita quebrado.
+            isValidQuantity(item.quantity, stock.data.unit) &&
+            item.quantity <= stock.data.quantity
         );
     });
 }
@@ -90,11 +95,11 @@ export async function addProductToCart({
     quant: number;
 }) {
     // SEGURANÇA: antes aceitava quantidade negativa, fracionária ou NaN.
+    // Formato geral aqui; inteiro x quebrado é conferido com a unidade do
+    // produto logo abaixo.
     if (
         !isValidProductId(product) ||
-        typeof quant !== 'number' ||
-        !Number.isInteger(quant) ||
-        quant < 1 ||
+        !isValidQuantity(quant, 'KG') ||
         quant > MAX_ITEM_QUANTITY
     ) {
         return {
@@ -119,6 +124,16 @@ export async function addProductToCart({
     }
 
     const availableStock = validateQuant.data.quantity;
+    const unit = validateQuant.data.unit;
+
+    // Produto por unidade: só quantidade inteira.
+    if (!isValidQuantity(quant, unit)) {
+        return {
+            success: false,
+            status: 400,
+            data: { code: 'INVALID_DATA' },
+        };
+    }
     const session = await getSession();
 
     if (session.success) {
@@ -138,7 +153,7 @@ export async function addProductToCart({
         const currentQuantity = existingCartItem
             ? existingCartItem.quantity
             : 0;
-        const newQuantity = currentQuantity + quant;
+        const newQuantity = roundQty(currentQuantity + quant);
 
         if (newQuantity > availableStock) {
             return {
@@ -223,7 +238,7 @@ export async function addProductToCart({
     const existingProduct = cart.find((item) => item.productId === product);
 
     const newQuantity = existingProduct
-        ? existingProduct.quantity + quant
+        ? roundQty(existingProduct.quantity + quant)
         : quant;
 
     if (newQuantity > availableStock || newQuantity > MAX_ITEM_QUANTITY) {

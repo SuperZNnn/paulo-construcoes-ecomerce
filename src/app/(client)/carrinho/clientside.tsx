@@ -17,8 +17,13 @@ import Link from 'next/link';
 import { useRouter } from 'nextjs-toploader/app';
 import { useToasts } from '@/hooks/useToasts/useToasts';
 import {
+    allowsFraction,
     formatQuantity,
+    lineTotalCents,
+    MIN_FRACTION_QTY,
     priceSuffix,
+    roundQty,
+    Unidade,
     unitFromDetails,
     unitShort,
 } from '@/utils/units';
@@ -119,7 +124,7 @@ export function CartList({ data }: { data: CartData[] }) {
 
         const price = (product.prices as Prices).price;
 
-        return acc + price * item.quantity;
+        return acc + lineTotalCents(price, item.quantity) / 100;
     }, 0);
 
     return (
@@ -152,14 +157,36 @@ const Product = ({
     const details = product?.details as
         { marca: string | null; description: string | null } | undefined;
 
-    // Estoque em kg/m pode ser fracionado (20,087 kg); a quantidade é inteira.
-    const maxStock = product ? Math.floor(product.estoque) : Infinity;
     const unit = unitFromDetails(product?.details);
+    // Kg/metro aceitam quebrado (até 3 casas); unidade só inteiro.
+    const fraction = allowsFraction(unit);
+    const minQty = fraction ? MIN_FRACTION_QTY : 1;
+    const maxStock = product
+        ? fraction
+            ? Math.floor(product.estoque * 1000 + 1e-9) / 1000
+            : Math.floor(product.estoque)
+        : Infinity;
     const isMaxReached = data.quantity >= maxStock;
-    const isMinReached = data.quantity <= 1;
+    // As setas somam/subtraem 1 (1 un, 1 kg, 1 m).
+    const isMinReached = roundQty(data.quantity - 1) < minQty;
+
+    const setQuantity = (next: number) =>
+        setCartState((prev) =>
+            prev.map((item) =>
+                item.id === data.id
+                    ? {
+                          ...item,
+                          quantity: Math.min(
+                              Math.max(roundQty(next), minQty),
+                              maxStock,
+                          ),
+                      }
+                    : item,
+            ),
+        );
 
     const price = product ? (product.prices as Prices).price : 0;
-    const totalPrice = price * data.quantity;
+    const totalPrice = lineTotalCents(price, data.quantity) / 100;
 
     return (
         <div className={`${styles.cart_product} flex_container between`}>
@@ -261,54 +288,26 @@ const Product = ({
                     <button
                         className='simple_button flex_container'
                         disabled={isMaxReached || !product}
-                        onClick={() => {
-                            setCartState((prev) =>
-                                prev.map((item) => {
-                                    if (item.id !== data.id) {
-                                        return item;
-                                    }
-
-                                    const nextQuantity = item.quantity + 1;
-
-                                    return {
-                                        ...item,
-                                        quantity:
-                                            nextQuantity > maxStock
-                                                ? maxStock
-                                                : nextQuantity,
-                                    };
-                                }),
-                            );
-                        }}
+                        onClick={() => setQuantity(data.quantity + 1)}
                     >
                         /\
                     </button>
 
-                    <p>
-                        {data.quantity}
-                        {unit !== 'UN' && ` ${unitShort(unit)}`}
-                    </p>
+                    {fraction ? (
+                        <FractionInput
+                            key={data.quantity}
+                            value={data.quantity}
+                            unit={unit}
+                            onCommit={setQuantity}
+                        />
+                    ) : (
+                        <p>{data.quantity}</p>
+                    )}
 
                     <button
                         className='simple_button flex_container'
                         disabled={isMinReached}
-                        onClick={() => {
-                            setCartState((prev) =>
-                                prev.map((item) => {
-                                    if (item.id !== data.id) {
-                                        return item;
-                                    }
-
-                                    const nextQuantity = item.quantity - 1;
-
-                                    return {
-                                        ...item,
-                                        quantity:
-                                            nextQuantity < 1 ? 1 : nextQuantity,
-                                    };
-                                }),
-                            );
-                        }}
+                        onClick={() => setQuantity(data.quantity - 1)}
                     >
                         \/
                     </button>
@@ -345,3 +344,42 @@ export function FinishButton() {
         </a>
     );
 }
+
+/** Campo de quantidade em kg/metro: aceita quebrado (0,1 / 2,4). */
+const FractionInput = ({
+    value,
+    unit,
+    onCommit,
+}: {
+    value: number;
+    unit: Unidade;
+    onCommit: (next: number) => void;
+}) => {
+    const [text, setText] = useState(String(value));
+
+    const commit = () => {
+        const num = parseFloat(text.replace(',', '.'));
+        if (Number.isFinite(num) && num > 0) onCommit(num);
+        else setText(String(value));
+    };
+
+    return (
+        <span className='flex_container' style={{ gap: '.2rem' }}>
+            <input
+                type='number'
+                inputMode='decimal'
+                step='any'
+                min={MIN_FRACTION_QTY}
+                value={text}
+                onChange={(e) => setText(e.target.value)}
+                onBlur={commit}
+                onKeyDown={(e) => {
+                    if (e.key === 'Enter') e.currentTarget.blur();
+                }}
+                aria-label={unit === 'KG' ? 'Quantidade em quilos' : 'Quantidade em metros'}
+                style={{ width: '4.5rem', textAlign: 'center' }}
+            />
+            <span>{unitShort(unit)}</span>
+        </span>
+    );
+};

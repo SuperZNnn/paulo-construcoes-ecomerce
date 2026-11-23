@@ -16,6 +16,12 @@ import { isValidEmail, normalizeCart } from '@/utils/security';
 import { isValidCpf } from '@/utils/validators';
 import { getLojaAberta } from '@/lib/loja';
 import { refundPagarmeCharge } from '@/lib/pagarmerefund';
+import {
+    formatQuantity,
+    isValidQuantity,
+    lineTotalCents,
+    unitFromDetails,
+} from '@/utils/units';
 
 export interface CustomerPayload {
     name: string;
@@ -143,6 +149,33 @@ function validateCustomer(customer: Partial<CustomerPayload> | undefined) {
 }
 
 const PROCESSING = 'PROCESSING';
+
+/**
+ * Item para a Pagar.me. Ela só aceita quantidade INTEIRA: em kg/metro
+ * quebrado (ex.: 2,4 kg) o item vai como 1 x valor da linha, com a
+ * quantidade na descrição. O total é o mesmo de lineTotalCents.
+ */
+function pagarmeItem(
+    product: { productName: string; code: string | null; id: string; details: unknown },
+    unitPrice: number,
+    quantity: number,
+) {
+    const code = product.code || product.id;
+    if (Number.isInteger(quantity))
+        return {
+            amount: Math.round(unitPrice * 100),
+            description: product.productName,
+            quantity,
+            code,
+        };
+
+    return {
+        amount: lineTotalCents(unitPrice, quantity),
+        description: `${product.productName} (${formatQuantity(quantity, unitFromDetails(product.details))})`.slice(0, 256),
+        quantity: 1,
+        code,
+    };
+}
 
 /**
  * SEGURANÇA: "trava" o pedido antes de cobrar. Só um pagamento por vez
@@ -278,6 +311,15 @@ export async function createOrder({
 
         const product = productRes.data;
 
+        // Produto por unidade: só inteiro. Kg/metro: aceita quebrado.
+        if (!isValidQuantity(item.quantity, unitFromDetails(product.details))) {
+            return {
+                success: false,
+                error: `Quantidade inválida para ${product.productName}.`,
+                status: 400,
+            };
+        }
+
         // SEGURANÇA: confere estoque no momento do pedido.
         if (item.quantity > product.estoque) {
             return {
@@ -290,12 +332,10 @@ export async function createOrder({
         const prices = product.prices as { promo: number; price: number };
 
         // price = valor padrão (Pix)
-        const unitPriceInCents = Math.round(prices.price * 100);
-        totalAmountInCents += unitPriceInCents * item.quantity;
+        totalAmountInCents += lineTotalCents(prices.price, item.quantity);
 
         // promo = valor do cartão (com acréscimo)
-        const unitPriceInCentsCard = Math.round(prices.promo * 100);
-        totalAmountInCentsCard += unitPriceInCentsCard * item.quantity;
+        totalAmountInCentsCard += lineTotalCents(prices.promo, item.quantity);
 
         orderItemsForDb.push({
             productId: product.id,
@@ -516,15 +556,11 @@ export async function processCardPaymentAction(payload: PaymentPayload) {
             const prices = product.prices as { promo: number; price: number };
 
             // Para cartão (crédito/débito), usamos o valor `promo` (com acréscimo)
-            const unitPriceInCents = Math.round(prices.promo * 100);
-            totalAmountInCents += unitPriceInCents * item.quantity;
+            totalAmountInCents += lineTotalCents(prices.promo, item.quantity);
 
-            orderItemsForPagarme.push({
-                amount: unitPriceInCents,
-                description: product.productName,
-                quantity: item.quantity,
-                code: product.code || product.id,
-            });
+            orderItemsForPagarme.push(
+                pagarmeItem(product, prices.promo, item.quantity),
+            );
         }
 
         const shippingAmountInCents = Math.round(
@@ -803,14 +839,9 @@ export async function processPixPaymentAction(payload: PixPaymentPayload) {
             const prices = product.prices as { promo: number; price: number };
 
             // Pix usa o valor normal `price` (sem acréscimo)
-            const unitPriceInCents = Math.round(prices.price * 100);
-
-            orderItemsForPagarme.push({
-                amount: unitPriceInCents,
-                description: product.productName,
-                quantity: item.quantity,
-                code: product.code || product.id,
-            });
+            orderItemsForPagarme.push(
+                pagarmeItem(product, prices.price, item.quantity),
+            );
         }
 
         const shippingAmountInCents = Math.round(

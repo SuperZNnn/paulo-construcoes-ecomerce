@@ -124,7 +124,7 @@ model ClientCart {
   id        String @id @default(cuid())
 
   productId String
-  quantity  Int
+  quantity  Float
 
   userEmail String
   user      User   @relation("Cart", fields: [userEmail], references: [email])
