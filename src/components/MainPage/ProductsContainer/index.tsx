@@ -9,6 +9,7 @@ import { Suspense } from 'react';
 import Link from 'next/link';
 import { getProductImageKeys, QueryBarCodeCached } from '@/lib/lojabd';
 import { getMostrarMaisVendidos } from '@/lib/loja';
+import StockBadge from '@/components/StockBadge';
 
 /** Máximo de produtos exibidos nos containers da página inicial. */
 export const MAX_PRODUCTS = 10;
@@ -124,7 +125,7 @@ const FullComponent = async ({ categorie }: { categorie: Categorie }) => {
             id: String(produto.codItem ?? codbarra),
             productName: produto.descricao,
             slug: '',
-            estoque: 1,
+            estoque: Number(produto.qtddisponivel) || 0,
             prices: { price: produto.valorminimo },
             image: images[i],
             code: String(produto.codbarra ?? codbarra),
@@ -175,12 +176,15 @@ export const Product = ({
                     <article
                         className={`${styles.product} flex_container between column clear`}
                     >
-                        <img
-                            src={data.image ?? '/images/default_product.png'}
-                            width={128}
-                            height={128}
-                            alt={`Produto ${data.productName}`}
-                        />
+                        <div className={styles.image_wrap}>
+                            <img
+                                src={data.image ?? '/images/default_product.png'}
+                                width={128}
+                                height={128}
+                                alt={`Produto ${data.productName}`}
+                            />
+                            <StockBadge stock={data.estoque} />
+                        </div>
 
                         <h3>{data.productName}</h3>
 

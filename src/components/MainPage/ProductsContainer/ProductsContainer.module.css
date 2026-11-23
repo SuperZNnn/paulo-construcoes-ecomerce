@@ -284,3 +284,10 @@
             100% 0%;
     }
 }
+
+/* Imagem do card com a tarja de estoque por cima. */
+.image_wrap {
+    position: relative;
+    width: 100%;
+    flex-shrink: 0;
+}
