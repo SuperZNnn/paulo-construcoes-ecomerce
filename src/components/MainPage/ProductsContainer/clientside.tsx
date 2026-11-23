@@ -75,7 +75,7 @@ export function HistoryContainer() {
     );
 }
 
-const ProductCard = ({ product }: { product: ProductSummary }) => (
+export const ProductCard = ({ product }: { product: ProductSummary }) => (
     <Link
         href={`/produto/${product.code}`}
         className={styles.product_link}
@@ -108,7 +108,7 @@ const ProductCard = ({ product }: { product: ProductSummary }) => (
     </Link>
 );
 
-const ProductSkeleton = () => (
+export const ProductSkeleton = () => (
     <article
         className={`${styles.product} flex_container between column clear`}
     >
