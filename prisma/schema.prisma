@@ -221,4 +221,8 @@ model Order {
   items           Json
   notifications   Json?
   pagarmeid       String?
+  // Forma de pagamento confirmada pela Pagar.me: pix | credit_card | debit_card.
+  paymentMethod   String?
+  // Parcelas (só cartão de crédito).
+  installments    Int?
 }
