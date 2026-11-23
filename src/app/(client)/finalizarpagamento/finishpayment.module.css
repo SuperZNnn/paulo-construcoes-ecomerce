@@ -1,165 +1,229 @@
 .section {
+    padding-top: 16px;
+    padding-bottom: 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+
     h2 {
         font-family: var(--font-sansation);
-        margin-bottom: 1vh;
+        font-size: 1.8rem;
     }
 
     .share {
-        margin-top: 0.5vh;
+        margin-top: 6px;
     }
 }
 
 .buydata {
-    section {
-        margin-top: 5vh;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+
+    header p {
+        color: var(--text-muted);
     }
 }
 
+/* Duas colunas: produtos e entrega | dados e resumo */
+.general {
+    display: grid;
+    grid-template-columns: minmax(0, 7fr) minmax(320px, 5fr);
+    gap: 20px;
+    align-items: start;
+
+    @media (max-width: 1000px) {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+.change_options,
+.product_list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-width: 0;
+}
+
+.change_options {
+    gap: 16px;
+}
+
+/* Forma de entrega: dois cartões clicáveis */
 .ret_options {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+
     h4 {
-        font-family: var(--font-sansation);
+        font-family: var(--font-inter);
+        font-size: 1.05rem;
+    }
+}
+
+.ret_choices {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+
+    @media (max-width: 480px) {
+        grid-template-columns: minmax(0, 1fr);
     }
 
-    div:not(.ind) {
-        margin-top: 1vh;
-        width: 48vh;
-        gap: 1vh;
-        background-color: var(--black-fs3);
-        padding: 1vh;
-        border-radius: 1vh;
+    button {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 4px;
+        text-align: left;
+        padding: 14px 16px;
+        min-height: 72px;
+        border-radius: var(--radius);
+        border: 2px solid var(--border);
+        background-color: var(--surface);
+        cursor: pointer;
+        font-family: var(--font-inter);
+        transition: border-color 0.15s, background-color 0.15s;
 
-        button {
-            width: 22vh;
-            height: 5vh;
-            background: transparent;
-            border: none;
-            position: relative;
-            z-index: 6;
-            cursor: pointer;
-            font-family: var(--font-inter);
-
-            @media (min-height: 950px) {
-                font-size: 1rem;
-            }
+        strong {
+            font-size: 1rem;
+            color: var(--black);
         }
 
-        .ind {
-            position: absolute;
-            width: 22vh;
-            height: 5vh;
-            background-color: var(--blue-fs3);
-            transform: translateX(-11.5vh);
-            transition: 0.2s;
-            border-radius: 0.5vh;
+        span {
+            font-size: 0.8rem;
+            color: var(--text-muted);
+        }
 
-            &.shop {
-                transform: translateX(11.5vh);
+        &:hover {
+            border-color: var(--aqua);
+        }
+
+        &.active {
+            border-color: var(--blue);
+            background-color: #f6f6fb;
+
+            strong {
+                color: var(--blue);
             }
         }
     }
 }
 
+/* Cartão do produto (também usado na página do pedido) */
 .cart_product {
-    margin-top: 1vh;
-    background-color: var(--blue-fs3);
-    width: 100vh;
-    padding: 1vh;
-
-    @media (max-width: 1040px) {
-        width: 100%;
-    }
-
-    @media (min-height: 950px) {
-        @media (max-width: 1380px) {
-            width: 100%;
-        }
-    }
+    width: 100%;
+    padding: 12px;
+    gap: 12px;
+    background-color: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
 
     h4 {
-        font-family: var(--font-sansation);
+        font-family: var(--font-inter);
+        font-weight: 700;
+        font-size: 0.95rem;
+        overflow-wrap: anywhere;
     }
+
     p {
         font-family: var(--font-inter);
+        font-size: 0.88rem;
+        color: var(--text-muted);
+    }
+
+    .image_container img {
+        border-radius: var(--radius-sm);
+        background-color: var(--blue-soft);
     }
 
     .display_info {
-        margin-left: 1vh;
+        margin-left: 4px;
+        gap: 4px;
+        min-width: 0;
+    }
+
+    .price b {
+        color: var(--blue);
+        font-size: 1.05rem;
+    }
+
+    input[type='checkbox'] {
+        width: 20px;
+        height: 20px;
+        accent-color: var(--blue);
     }
 }
 
-.product_list,
-.change_options {
-    @media (max-width: 1040px) {
-        width: 100%;
-    }
-    @media (min-height: 950px) {
-        @media (max-width: 1380px) {
-            width: 100%;
-        }
-    }
-}
-
-.general {
-    @media (max-width: 1040px) {
-        flex-direction: column;
-    }
-    @media (min-height: 950px) {
-        @media (max-width: 1380px) {
-            flex-direction: column;
-        }
-    }
-}
-
+/* Dados do cliente + resumo: cartão que acompanha a rolagem */
 .prices_list {
-    position: fixed;
-    top: 50%;
-    right: 1vh;
-    transform: translateY(-50%);
+    position: sticky;
+    top: 140px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 20px;
+    background-color: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    box-shadow: var(--shadow);
+    font-family: var(--font-inter);
+
+    @media (max-width: 1000px) {
+        position: static;
+    }
+
+    h3,
+    h4 {
+        font-family: var(--font-inter);
+        font-size: 1.05rem;
+    }
+
+    hr {
+        border: 0;
+        border-top: 1px solid var(--border);
+        margin: 4px 0;
+    }
+
+    strong {
+        font-size: 1.1rem;
+    }
 
     input {
         font-family: var(--font-inter);
-        padding: 0.5vh;
-        border: 0.3vh solid var(--black-fs5);
+        font-size: 1rem;
+        min-height: 44px;
+        padding: 0 12px;
+        border: 1.5px solid #c9cadf;
+        border-radius: 10px;
         outline: none;
-        border-radius: 0.5vh;
-        background: transparent;
-    }
+        background: var(--surface);
 
-    @media (max-width: 1040px) {
-        position: relative;
-        transform: translateX(-50%);
-        margin-top: 1vh;
-        left: 50%;
-    }
-    @media (min-height: 950px) {
-        @media (max-width: 1380px) {
-            position: relative;
-            transform: translateX(-50%);
-            margin-top: 1vh;
-            left: 50%;
+        &:focus {
+            border-color: var(--blue);
         }
     }
+}
 
-    width: 40vh;
-    font-family: var(--font-inter);
-
-    h3 {
-        font-family: var(--font-sansation);
-    }
+.next_hint {
+    font-size: 0.82rem;
+    color: var(--text-muted);
+    line-height: 1.45;
+    text-align: center;
 }
 
 /* Campo do formulário com label acima (dados do cliente / entrega). */
 .field {
     display: flex;
     flex-direction: column;
-    gap: 0.3vh;
+    gap: 4px;
     min-width: 0;
 
     label {
         font-family: var(--font-inter);
-        font-size: 0.75rem;
-        font-weight: 600;
-        opacity: 0.85;
+        font-size: 0.82rem;
+        font-weight: 700;
+        color: #333;
     }
 
     input {

@@ -1,5 +1,6 @@
 import { prisma } from '@/lib/prisma';
 import styles from './ProductsContainer.module.css';
+import Carousel from './carousel';
 import { Products } from '@/generated/prisma/client';
 import { Prices } from '@/types/product';
 import { formatCurrencyWithLeadingZero } from '@/utils/conveters';
@@ -44,7 +45,7 @@ async function getContainerCodes(categorie: Categorie): Promise<string[]> {
 }
 
 export const CategorieMap = {
-    bestseller: { title: 'OFERTAS DA SEMANA', to: '/bestsellers' },
+    bestseller: { title: 'Ofertas da semana', to: '/bestsellers' },
     maisvendidos: { title: 'Mais vendidos', to: '/' },
     ferramentas: { title: 'Ferramentas', to: '/categoria/ferramentas' },
     encanamento: { title: 'Encanamento', to: '/categoria/encanamento' },
@@ -81,11 +82,11 @@ const LoadingComponent = ({ categorie }: { categorie: Categorie }) => {
                 style={{ marginTop: '1vh' }}
                 className={styles.gridContainer}
             >
-                <div className={styles.scroller}>
+                <Carousel label={CategorieMap[categorie].title}>
                     {Array.from({ length: 10 }, (_, index) => (
                         <Product key={index} suspense />
                     ))}
-                </div>
+                </Carousel>
             </section>
         </article>
     );
@@ -147,11 +148,11 @@ const FullComponent = async ({ categorie }: { categorie: Categorie }) => {
                 style={{ marginTop: '1vh' }}
                 className={styles.gridContainer}
             >
-                <div className={styles.scroller}>
+                <Carousel label={CategorieMap[categorie].title}>
                     {mappedProducts.map((item) => (
                         <Product data={item} key={item.id} />
                     ))}
-                </div>
+                </Carousel>
             </section>
         </article>
     );
@@ -169,7 +170,7 @@ export const Product = ({
             {!suspense && data && (
                 <Link
                     href={`/produto/${data.code}`}
-                    style={{ display: 'block', flexShrink: 0 }}
+                    className={styles.product_link}
                 >
                     <article
                         className={`${styles.product} flex_container between column clear`}
@@ -183,14 +184,19 @@ export const Product = ({
 
                         <h3>{data.productName}</h3>
 
-                        <p>
+                        <p className={styles.code}>cod: {data.code}</p>
+
+                        <p className={styles.price_label}>À vista no Pix</p>
+                        <p className={styles.price}>
                             {formatCurrencyWithLeadingZero(
                                 (data.prices as Prices).price,
                             )}
-                            {priceSuffix(unitFromDetails(data.details))}
+                            <small>
+                                {priceSuffix(unitFromDetails(data.details))}
+                            </small>
                         </p>
 
-                        <p className={styles.code}>cod: {data.code}</p>
+                        <span className={styles.see}>Ver produto</span>
                     </article>
                 </Link>
             )}

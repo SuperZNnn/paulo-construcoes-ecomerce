@@ -1,5 +1,4 @@
 import type { Metadata } from 'next';
-import ClientSearch from '@/components/MainPage/ClientSearch';
 import { QueryDatabaseCached } from '@/lib/lojabd';
 import { redirect } from 'next/navigation';
 import styles from './searchpage.module.css';
@@ -74,10 +73,18 @@ export default async function SearchPage({
     const products = await withImages(rankByWords(found, query));
 
     return (
-        <section>
-            <ClientSearch />
+        <section className={styles.page}>
+            <header className={styles.page_header}>
+                <h1>Resultados para &ldquo;{query}&rdquo;</h1>
+                <p>
+                    {products.length}{' '}
+                    {products.length === 1
+                        ? 'produto encontrado'
+                        : 'produtos encontrados'}
+                </p>
+            </header>
 
-            <div className={`${styles.list_container} flex_container`}>
+            <div className={styles.list_container}>
                 {products.map((item) => (
                     <ProductResult key={item.coditem} data={item} />
                 ))}

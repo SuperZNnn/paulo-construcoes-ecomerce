@@ -1,4 +1,3 @@
-import ClientSearch from '@/components/MainPage/ClientSearch';
 import styles from './page.module.css';
 import ProductsContainer from '@/components/MainPage/ProductsContainer';
 import GroupContainers from '@/components/MainPage/ProductsContainer/groups';
@@ -30,21 +29,75 @@ export default function MainPage() {
 
             <MainHeader />
 
-            <div className={`${styles.data_section}`}>
-                <section>
-                    <ClientSearch />
-
+            <div className={styles.data_section}>
+                <section className='page_container'>
                     <div className={styles.intro}>
-                        <h1 style={{ fontFamily: 'var(--font-sansation)' }}>Materiais de construção em Timbaúba - PE</h1>
-                        <p style={{ fontFamily: 'var(--font-inter)' }}>
-                            Ferramentas, tintas, material elétrico, hidráulico e
-                            acabamento para sua obra ou reforma. Compre online
-                            ou visite a Paulo Construções na Praça Prof. José
-                            Mendes, 54 - Timbaúba.
-                        </p>
+                        <div className={styles.welcome}>
+                            <h1>Materiais de construção em Timbaúba - PE</h1>
+                            <p>
+                                Ferramentas, tintas, material elétrico,
+                                hidráulico e acabamento para sua obra ou
+                                reforma. Compre online ou visite a Paulo
+                                Construções na Praça Prof. José Mendes, 54 -
+                                Timbaúba.
+                            </p>
+                            <div className={styles.welcome_actions}>
+                                <a
+                                    href='#produtos'
+                                    className={styles.main_action}
+                                >
+                                    Ver produtos
+                                </a>
+                                <a
+                                    href='https://wa.me/5581992588252'
+                                    target='_blank'
+                                    rel='noopener noreferrer'
+                                    className={styles.second_action}
+                                >
+                                    Falar no WhatsApp
+                                </a>
+                            </div>
+                        </div>
+
+                        <div className={styles.how_to}>
+                            <h2>Como comprar</h2>
+                            <ol>
+                                <li>
+                                    <span className={styles.step_number}>1</span>
+                                    <span>
+                                        <strong>Escolha os produtos</strong>
+                                        <span className={styles.step_text}>
+                                            Busque pelo nome ou pelo código de
+                                            barras e adicione ao carrinho.
+                                        </span>
+                                    </span>
+                                </li>
+                                <li>
+                                    <span className={styles.step_number}>2</span>
+                                    <span>
+                                        <strong>A loja confirma seu pedido</strong>
+                                        <span className={styles.step_text}>
+                                            Conferimos estoque e frete em até 5
+                                            minutos. Você acompanha tudo na
+                                            página do pedido.
+                                        </span>
+                                    </span>
+                                </li>
+                                <li>
+                                    <span className={styles.step_number}>3</span>
+                                    <span>
+                                        <strong>Pague e receba</strong>
+                                        <span className={styles.step_text}>
+                                            Pix ou cartão. Retire na loja ou
+                                            receba no endereço informado.
+                                        </span>
+                                    </span>
+                                </li>
+                            </ol>
+                        </div>
                     </div>
 
-                    <div className={styles.product_roll}>
+                    <div id='produtos' className={styles.product_roll}>
                         <ProductsContainer categorie='bestseller' />
                         <HistoryContainer />
                         <ProductsContainer categorie='maisvendidos' />

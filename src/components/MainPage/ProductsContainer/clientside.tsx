@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import styles from './ProductsContainer.module.css';
+import Carousel from './carousel';
 // SEGURANÇA: usa as actions públicas validadas em vez do lib/lojabd direto.
 import { FetchProductsSummary, ProductSummary } from '@/actions/products';
 import Link from 'next/link';
@@ -54,20 +55,20 @@ export function HistoryContainer() {
     return (
         <article className={`${styles.container}`}>
             <header>
-                <h4>{'Visitados Recentemente'.toUpperCase()}</h4>
+                <h4>Você viu recentemente</h4>
             </header>
 
             <section
                 style={{ marginTop: '1vh' }}
                 className={styles.gridContainer}
             >
-                <div className={styles.scroller}>
+                <Carousel label={'Você viu recentemente'}>
                     {products
                         ? products.map((product) => (
                               <ProductCard key={product.code} product={product} />
                           ))
                         : codes.map((code) => <ProductSkeleton key={code} />)}
-                </div>
+                </Carousel>
             </section>
         </article>
     );
@@ -76,7 +77,7 @@ export function HistoryContainer() {
 const ProductCard = ({ product }: { product: ProductSummary }) => (
     <Link
         href={`/produto/${product.code}`}
-        style={{ display: 'block', flexShrink: 0 }}
+        className={styles.product_link}
     >
         <article
             className={`${styles.product} flex_container between column clear`}
@@ -90,12 +91,15 @@ const ProductCard = ({ product }: { product: ProductSummary }) => (
 
             <h3>{product.name}</h3>
 
-            <p>
+            <p className={styles.code}>cod: {product.code}</p>
+
+            <p className={styles.price_label}>À vista no Pix</p>
+            <p className={styles.price}>
                 {formatCurrencyWithLeadingZero(product.price)}
-                {priceSuffix(normalizeUnit(product.unidade))}
+                <small>{priceSuffix(normalizeUnit(product.unidade))}</small>
             </p>
 
-            <p className={styles.code}>cod: {product.code}</p>
+            <span className={styles.see}>Ver produto</span>
         </article>
     </Link>
 );

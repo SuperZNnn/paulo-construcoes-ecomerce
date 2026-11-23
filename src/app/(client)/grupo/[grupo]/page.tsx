@@ -1,6 +1,5 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import ClientSearch from '@/components/MainPage/ClientSearch';
 import { normalizeGroupName } from '@/lib/lojabd';
 import { getRankedGroupProducts, groupHref, groupTitle } from '@/lib/groups';
 import styles from '../../search/searchpage.module.css';
@@ -51,19 +50,16 @@ export default async function GroupPage({ params }: { params: Params }) {
     const products = await withImages(ranked);
 
     return (
-        <section>
-            <ClientSearch />
+        <section className={styles.page}>
+            <header className={styles.page_header}>
+                <h1>{groupTitle(grupo)}</h1>
+                <p>
+                    {products.length}{' '}
+                    {products.length === 1 ? 'produto' : 'produtos'}
+                </p>
+            </header>
 
-            <h1
-                style={{
-                    fontFamily: 'var(--font-sansation)',
-                    marginTop: '1vh',
-                }}
-            >
-                {groupTitle(grupo)}
-            </h1>
-
-            <div className={`${styles.list_container} flex_container`}>
+            <div className={styles.list_container}>
                 {products.map((item) => (
                     <ProductResult key={item.coditem} data={item} />
                 ))}

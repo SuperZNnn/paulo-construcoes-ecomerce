@@ -39,27 +39,41 @@ export default function ClientSearch() {
     };
 
     return (
-        <div className={`${styles.search_area} flex_container`}>
-            <div className={`${styles.input_container} flex_container`}>
-                <input
-                    ref={inputRef}
-                    placeholder='Buscar'
-                    className={styles.input}
-                    onKeyDown={(e) => {
-                        if (e.key === 'Enter') handleSearch();
-                    }}
-                />
-
-                <button title='Pesquisar' onClick={handleSearch}>
+        <div className={styles.search_area}>
+            <form
+                role='search'
+                className={styles.input_container}
+                onSubmit={(e) => {
+                    e.preventDefault();
+                    handleSearch();
+                }}
+            >
+                <label htmlFor='busca-produtos' className='sr_only'>
+                    Buscar produtos
+                </label>
+                <div className={styles.field}>
                     <img
                         src={'/images/icons/search.png'}
-                        width={20}
-                        height={20}
-                        alt='Pesquisar'
+                        width={18}
+                        height={18}
+                        alt=''
                     />
+                    <input
+                        id='busca-produtos'
+                        ref={inputRef}
+                        type='search'
+                        enterKeyHint='search'
+                        placeholder='O que você procura? Ex.: fio flexível, cimento'
+                        className={styles.input}
+                    />
+                </div>
+
+                <button type='submit' className={styles.submit}>
+                    Buscar
                 </button>
-            </div>
-            
+            </form>
+
+            {/* Ao lado da busca; em tela pequena fica embaixo (CSS). */}
             <CodeSearch className={styles.code_button} />
         </div>
     );

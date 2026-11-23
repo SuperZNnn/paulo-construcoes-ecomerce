@@ -1,6 +1,7 @@
 import { normalizeUnit } from '@/utils/units';
 import { prisma } from '@/lib/prisma';
 import styles from './ProductsContainer.module.css';
+import Carousel from './carousel';
 import { Products } from '@/generated/prisma/client';
 import { Suspense } from 'react';
 import Link from 'next/link';
@@ -39,44 +40,70 @@ async function getGroupProducts(grupo: string): Promise<Products[]> {
 
 /** Uma lista por grupo escolhido no admin (Página inicial > Listas por grupo). */
 export default async function GroupContainers() {
-    const groups = await prisma.homeGroup.findMany({
-        orderBy: [{ position: 'asc' }, { createdAt: 'asc' }],
-    });
+    const orderBy = [
+        { position: 'asc' as const },
+        { createdAt: 'asc' as const },
+    ];
+
+    // `displayName` é coluna nova: se o banco ainda não tiver ela (antes do
+    // `prisma db push`), a página não quebra — mostra o nome do grupo.
+    const groups: { id: string; grupo: string; displayName?: string | null }[] =
+        await prisma.homeGroup
+            .findMany({
+                orderBy,
+                select: { id: true, grupo: true, displayName: true },
+            })
+            .catch(() =>
+                prisma.homeGroup.findMany({
+                    orderBy,
+                    select: { id: true, grupo: true },
+                }),
+            );
 
     return groups.map((group) => (
         <Suspense
             key={group.id}
-            fallback={<GroupLoading grupo={group.grupo} />}
+            fallback={
+                <GroupLoading
+                    grupo={group.grupo}
+                    displayName={group.displayName}
+                />
+            }
         >
-            <GroupContainer grupo={group.grupo} />
+            <GroupContainer
+                grupo={group.grupo}
+                displayName={group.displayName}
+            />
         </Suspense>
     ));
 }
 
-const GroupHeader = ({ grupo }: { grupo: string }) => (
+type GroupProps = { grupo: string; displayName?: string | null };
+
+/** Título: o "Nome na loja" definido no admin, ou o nome do grupo. */
+const GroupHeader = ({ grupo, displayName }: GroupProps) => (
     <header>
-        <h4>
-            <Link href={groupHref(grupo)} style={{ color: 'inherit' }}>
-                Ver tudo em {groupTitle(grupo)}
-            </Link>
-        </h4>
+        <h4>{displayName?.trim() || groupTitle(grupo)}</h4>
+        <Link href={groupHref(grupo)} className={styles.see_all}>
+            Ver todo o grupo
+        </Link>
     </header>
 );
 
-const GroupLoading = ({ grupo }: { grupo: string }) => (
+const GroupLoading = ({ grupo, displayName }: GroupProps) => (
     <article className={styles.container}>
-        <GroupHeader grupo={grupo} />
+        <GroupHeader grupo={grupo} displayName={displayName} />
         <section style={{ marginTop: '1vh' }} className={styles.gridContainer}>
-            <div className={styles.scroller}>
+            <Carousel label={displayName?.trim() || groupTitle(grupo)}>
                 {Array.from({ length: 10 }, (_, index) => (
                     <Product key={index} suspense />
                 ))}
-            </div>
+            </Carousel>
         </section>
     </article>
 );
 
-const GroupContainer = async ({ grupo }: { grupo: string }) => {
+const GroupContainer = async ({ grupo, displayName }: GroupProps) => {
     const products = await getGroupProducts(grupo);
 
     // Grupo sem produtos (ou API fora do ar): esconde o container.
@@ -84,16 +111,16 @@ const GroupContainer = async ({ grupo }: { grupo: string }) => {
 
     return (
         <article className={styles.container}>
-            <GroupHeader grupo={grupo} />
+            <GroupHeader grupo={grupo} displayName={displayName} />
             <section
                 style={{ marginTop: '1vh' }}
                 className={styles.gridContainer}
             >
-                <div className={styles.scroller}>
+                <Carousel label={displayName?.trim() || groupTitle(grupo)}>
                     {products.map((item) => (
                         <Product data={item} key={item.id} />
                     ))}
-                </div>
+                </Carousel>
             </section>
         </article>
     );

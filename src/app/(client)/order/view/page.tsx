@@ -94,92 +94,57 @@ export default async function ({
                 </span>
             </h2>
 
-            <div className={`${styles.order_status} flex_container`}>
-                <div
-                    className={`${styles.stage} ${['pending', 'pay_pending', 'sent', 'paid', 'done'].includes(findOrder.status) ? styles.ok : ''} flex_container column clear`}
-                >
-                    <img
-                        src={'/images/icons/search.png'}
-                        width={48}
-                        height={48}
-                        alt='Em analise'
-                    />
-
-                    <p>Em analise</p>
-                </div>
-
-                <div
-                    className={`${styles.bar} ${['pay_pending', 'paid', 'sent', 'done'].includes(findOrder.status) ? styles.ok : ''}`}
-                />
-
-                <div
-                    className={`${styles.stage} ${['pay_pending', 'paid', 'sent', 'done'].includes(findOrder.status) ? styles.ok : ''} flex_container column clear`}
-                >
-                    <img
-                        src={'/images/icons/chain.png'}
-                        width={48}
-                        height={48}
-                        alt='Aguardando pagamento'
-                    />
-
-                    <p>
-                        {['paid', 'sent', 'done'].includes(findOrder.status)
+            {/* Linha do tempo: mesmas regras de status de antes. */}
+            <ol
+                aria-label='Situação do pedido'
+                className={`${styles.order_status} ${findOrder.status === 'canceled' ? styles.canceled : ''}`}
+            >
+                {[
+                    {
+                        label: 'Em análise',
+                        desc: 'A loja confere estoque e frete',
+                        ok: ['pending', 'pay_pending', 'sent', 'paid', 'done'],
+                    },
+                    {
+                        label: ['paid', 'sent', 'done'].includes(
+                            findOrder.status,
+                        )
                             ? 'Pago'
-                            : 'Aguardando pagamento'}
-                    </p>
-                </div>
-
-                <div
-                    className={`${styles.bar} ${['paid', 'sent', 'done'].includes(findOrder.status) ? styles.ok : ''}`}
-                />
-
-                <div
-                    className={`${styles.stage} ${['paid', 'sent', 'done'].includes(findOrder.status) ? styles.ok : ''} flex_container column clear`}
-                >
-                    <img
-                        src={'/images/icons/login.png'}
-                        width={48}
-                        height={48}
-                        alt='Aguardando envio'
-                    />
-
-                    <p>Aguardando envio</p>
-                </div>
-
-                <div
-                    className={`${styles.bar} ${['sent', 'done'].includes(findOrder.status) ? styles.ok : ''}`}
-                />
-
-                <div
-                    className={`${styles.stage} ${['sent', 'done'].includes(findOrder.status) ? styles.ok : ''} flex_container column clear`}
-                >
-                    <img
-                        src={'/images/icons/login.png'}
-                        width={48}
-                        height={48}
-                        alt='Enviado'
-                    />
-
-                    <p>Enviado</p>
-                </div>
-
-                <div
-                    className={`${styles.bar} ${['done'].includes(findOrder.status) ? styles.ok : ''}`}
-                />
-
-                <div
-                    className={`${styles.stage} ${['done'].includes(findOrder.status) ? styles.ok : ''} flex_container column clear`}
-                >
-                    <img
-                        src={'/images/icons/register.png'}
-                        width={48}
-                        height={48}
-                        alt='Pedido concluído'
-                    />
-
-                    <p>Pedido concluído</p>
-                </div>
-            </div>
+                            : 'Aguardando pagamento',
+                        desc: 'Pix ou cartão',
+                        ok: ['pay_pending', 'paid', 'sent', 'done'],
+                    },
+                    {
+                        label: 'Aguardando envio',
+                        desc: 'Separando seus produtos',
+                        ok: ['paid', 'sent', 'done'],
+                    },
+                    {
+                        label: 'Enviado',
+                        desc: 'Saiu para entrega / pronto',
+                        ok: ['sent', 'done'],
+                    },
+                    {
+                        label: 'Pedido concluído',
+                        desc: 'Obrigado pela compra!',
+                        ok: ['done'],
+                    },
+                ].map((stage, index) => {
+                    const ok = stage.ok.includes(findOrder.status);
+                    return (
+                        <li
+                            key={index}
+                            className={`${styles.stage} ${ok ? styles.ok : ''}`}
+                        >
+                            <span className={styles.dot} aria-hidden='true'>
+                                {ok ? '✓' : index + 1}
+                            </span>
+                            <strong>{stage.label}</strong>
+                            <small>{stage.desc}</small>
+                        </li>
+                    );
+                })}
+            </ol>
 
             {findOrder.status === 'pending' && (
                 <ApprovalCountdown
@@ -188,7 +153,7 @@ export default async function ({
             )}
 
             <div
-                className={`${eStyles.product_list} flex_container column`}
+                className={eStyles.product_list}
                 style={{ marginTop: '2vh' }}
             >
                 <CardProductList
@@ -222,8 +187,7 @@ export default async function ({
             />
 
             <div
-                className={`${cStyles.finish_payment} flex_container`}
-                style={{ gap: '1vh' }}
+                className={cStyles.finish_payment}
             >
                 {findOrder.status !== 'canceled' &&
                     findOrder.status !== 'sent' &&

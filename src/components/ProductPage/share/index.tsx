@@ -9,12 +9,14 @@ const typeMap = {
         backgroundColor: 'var(--black)',
         image: '/images/icons/chain.png',
         alt: 'Copiar Link',
+        label: 'Copiar link',
         wh: null,
     },
     whatsapp: {
         backgroundColor: '#25D366',
         image: '/images/icons/whatsapp.png',
         alt: 'Compartilhar no whatsapp',
+        label: 'Enviar no WhatsApp',
         wh: 32,
     },
 };
@@ -58,23 +60,24 @@ export default function ShareButton({
             target={type === 'whatsapp' ? '_blank' : '_self'}
             rel={type === 'whatsapp' ? 'noopener noreferrer' : undefined}
             onClick={handleClick}
+            className={styles.button}
+            title={typeMap[type].alt}
         >
-            <button
-                type='button'
-                className={styles.button}
+            <span
+                className={styles.icon}
                 style={{ backgroundColor: typeMap[type].backgroundColor }}
             >
                 <img
                     src={typeMap[type].image}
-                    width={typeMap[type].wh ?? 20}
-                    height={typeMap[type].wh ?? 20}
-                    alt={typeMap[type].alt}
-                    title={typeMap[type].alt}
+                    width={typeMap[type].wh ? 22 : 16}
+                    height={typeMap[type].wh ? 22 : 16}
+                    alt=''
                     style={{
                         filter: type === 'copy' ? 'invert(100%)' : 'none',
                     }}
                 />
-            </button>
+            </span>
+            {typeMap[type].label}
         </a>
     );
 }

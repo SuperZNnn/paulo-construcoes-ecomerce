@@ -8,6 +8,8 @@ import { redirect } from 'next/navigation';
 import Countdown from './countdown';
 import styles from './cart.module.css';
 import { CartList, FinishButton } from './clientside';
+import PurchaseSteps from '@/components/PurchaseSteps';
+import Link from 'next/link';
 
 // SEO: página privada, não deve aparecer no Google.
 export const metadata: Metadata = {
@@ -59,9 +61,11 @@ export default async function () {
     }
 
     return (
-        <section className={`${styles.section} flex_container column clear`}>
-            <header className='flex_container between'>
-                <h1>CARRINHO</h1>
+        <section className={styles.section}>
+            <PurchaseSteps current={1} />
+
+            <header className={styles.page_header}>
+                <h1>Seu carrinho</h1>
 
                 {!hasSession && cart.length > 0 && (
                     <p>
@@ -79,13 +83,28 @@ export default async function () {
                 )}
             </header>
 
-            <section id='item_list' className='flex_container clear column'>
-                <CartList data={cart} />
-            </section>
+            {cart.length === 0 ? (
+                <div className={styles.empty}>
+                    <p>Seu carrinho está vazio.</p>
+                    <Link href='/' className='simple_button flex_container'>
+                        Ver produtos
+                    </Link>
+                </div>
+            ) : (
+                <>
+                    <section id='item_list' className={styles.item_list}>
+                        <CartList data={cart} />
+                    </section>
 
-            <div className={`${styles.finish_payment} flex_container`}>
-                <FinishButton />
-            </div>
+                    <div className={styles.finish_payment}>
+                        <p className={styles.finish_hint}>
+                            Você ainda não paga agora: primeiro a loja confere
+                            estoque e frete.
+                        </p>
+                        <FinishButton />
+                    </div>
+                </>
+            )}
         </section>
     );
 }

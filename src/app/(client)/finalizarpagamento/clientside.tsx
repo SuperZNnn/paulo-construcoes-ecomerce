@@ -480,13 +480,19 @@ export default function FinishPaymentClientSide({
                 )}
 
                 <button
-                    className='simple_button'
+                    className='simple_button primary_button'
                     onClick={handlePayment}
-                    style={{ marginTop: '1rem', width: '100%' }}
+                    style={{ marginTop: '1rem', width: '100%', minHeight: 52 }}
                     disabled={loading}
                 >
-                    Comprar
+                    {loading ? 'Enviando...' : 'Enviar pedido para a loja'}
                 </button>
+
+                <p className={styles.next_hint}>
+                    Você ainda não paga agora. A loja confere estoque e frete
+                    em até 5 minutos e, depois, você paga com Pix ou cartão na
+                    página do pedido.
+                </p>
 
                 <p
                     style={{
@@ -583,21 +589,27 @@ const RetTypeOption = ({
     setDeliveryType: (val: 'home' | 'shop') => void;
 }) => {
     return (
-        <div className={`${styles.ret_options} flex_container column clear`}>
+        <div className={styles.ret_options}>
             <h4>Forma de entrega</h4>
 
-            <div className='flex_container'>
-                <div
-                    className={`${styles.ind} ${
-                        deliveryType === 'shop' ? styles.shop : ''
-                    }`}
-                />
-
-                <button type='button' onClick={() => setDeliveryType('home')}>
-                    Receba em Casa
+            <div className={styles.ret_choices}>
+                <button
+                    type='button'
+                    aria-pressed={deliveryType === 'home'}
+                    className={deliveryType === 'home' ? styles.active : ''}
+                    onClick={() => setDeliveryType('home')}
+                >
+                    <strong>Receba em Casa</strong>
+                    <span>A loja informa o frete antes de você pagar</span>
                 </button>
-                <button type='button' onClick={() => setDeliveryType('shop')}>
-                    Retire na Loja
+                <button
+                    type='button'
+                    aria-pressed={deliveryType === 'shop'}
+                    className={deliveryType === 'shop' ? styles.active : ''}
+                    onClick={() => setDeliveryType('shop')}
+                >
+                    <strong>Retire na Loja</strong>
+                    <span>Sem frete · Praça Prof. José Mendes, 54</span>
                 </button>
             </div>
         </div>

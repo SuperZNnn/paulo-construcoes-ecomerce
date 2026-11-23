@@ -1,7 +1,30 @@
 .button {
-    width: 5vh;
-    height: 5vh;
-    border-radius: 50%;
-    border: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+    padding: 0 14px 0 6px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    background-color: var(--surface);
+    color: var(--text);
+    font-family: var(--font-inter);
+    font-size: 0.9rem;
+    font-weight: 600;
     cursor: pointer;
+    transition: border-color 0.15s;
+
+    &:hover {
+        border-color: var(--aqua);
+    }
+}
+
+.icon {
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
 }
