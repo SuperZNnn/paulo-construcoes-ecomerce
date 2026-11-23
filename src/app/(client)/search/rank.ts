@@ -22,18 +22,38 @@ export function splitWords(text: string) {
 /** Menor pedaço que conta como abreviação ("fl" não, "fle" sim). */
 const MIN_ABBR = 3;
 
+/** Quantas letras do início de cada palavra também valem na busca. */
+export const PREFIX_LEN = 4;
+
+/** As 4 primeiras letras da palavra (ou ela toda, se for menor). */
+export function prefixOf(word: string) {
+    return word.slice(0, PREFIX_LEN);
+}
+
+/**
+ * Termo só com as 4 primeiras letras de cada palavra, na mesma ordem
+ * ("fio flexivel" -> "fio flex"). null se não muda nada.
+ */
+export function prefixQuery(queryWords: string[]) {
+    const short = queryWords.map(prefixOf).join(' ');
+    return short === queryWords.join(' ') ? null : short;
+}
+
 /**
  * Quanto uma palavra da busca casa com a descrição:
  * 3 = palavra igual; 2 = abreviação (início de uma no início da outra);
  * 1 = aparece no meio de alguma palavra; 0 = não aparece.
  */
 function wordQuality(queryWord: string, descWords: string[]) {
+    const prefix = prefixOf(queryWord);
     let best = 0;
     for (const w of descWords) {
         if (w === queryWord) return 3;
         if (
             (w.length >= MIN_ABBR && queryWord.startsWith(w)) ||
-            (queryWord.length >= MIN_ABBR && w.startsWith(queryWord))
+            (queryWord.length >= MIN_ABBR && w.startsWith(queryWord)) ||
+            // As 4 primeiras letras: "flexiveis" casa com "FLEXIVEL".
+            (prefix.length === PREFIX_LEN && w.startsWith(prefix))
         )
             best = Math.max(best, 2);
         else if (w.includes(queryWord)) best = Math.max(best, 1);
