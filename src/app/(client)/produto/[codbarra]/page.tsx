@@ -13,6 +13,7 @@ import {
 import { groupHref, groupTitle } from '@/lib/groups';
 import { Products } from '@/generated/prisma/client';
 import ProductHistory from './history';
+import Recommendations from './recommendations';
 import type { Metadata } from 'next';
 import { cache } from 'react';
 import { isValidProductId } from '@/utils/security';
@@ -317,6 +318,8 @@ export default async function ProductPage({
                     </a>
                 </div>
             </div>
+
+            <Recommendations codbarra={codbarra} />
         </section>
     );
 }

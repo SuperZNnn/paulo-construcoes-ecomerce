@@ -9,6 +9,7 @@ import {
 } from '@/lib/lojabd';
 import { rateLimitByIp } from '@/lib/ratelimit';
 import { isValidProductId } from '@/utils/security';
+import { getRecommendations } from '@/lib/recommendations';
 
 // SEGURANÇA: versões públicas (chamadas pelo navegador) das consultas de
 // produto. Só recebem o código de barras validado, nunca token/retry, e só
@@ -118,4 +119,50 @@ export async function FetchProductImage(
             : undefined;
 
     return getProductImageKey(safeCode, descricao, safeGroup);
+}
+
+/**
+ * "Talvez você goste" da página do produto: mistura o grupo do produto com
+ * os grupos dos vistos recentemente (ver lib/recommendations.ts).
+ * Uma chamada só, com as consultas da API em cache.
+ */
+export async function FetchRecommendations(
+    currentCode: string,
+    historyCodes: string[],
+): Promise<ProductSummary[]> {
+    if (!isValidProductId(currentCode)) return [];
+    if (!(await rateLimitByIp('product-recommendations', 60, 60 * 1000)))
+        return [];
+
+    const history = Array.isArray(historyCodes)
+        ? historyCodes
+              .filter((id) => typeof id === 'string' && isValidProductId(id))
+              .slice(0, MAX_SUMMARY_ITEMS)
+        : [];
+
+    const produtos = await getRecommendations(currentCode, history).catch(
+        (err) => {
+            console.error('Erro ao montar "Talvez você goste":', err);
+            return [];
+        },
+    );
+    if (produtos.length === 0) return [];
+
+    const images = await getProductImageKeys(
+        produtos.map((p: any) => ({
+            codbarra: String(p.codbarra),
+            descricao: p.descricao,
+            grupo: p.grupo ?? null,
+        })),
+    );
+
+    return produtos.map((p: any, i) => ({
+        code: String(p.codbarra),
+        codItem: String(p.coditem ?? p.codItem ?? p.codbarra),
+        name: p.descricao,
+        price: p.valorminimo,
+        image: images[i],
+        unidade: normalizeUnit(p.unidade),
+        estoque: Number(p.qtddisponivel) || 0,
+    }));
 }
