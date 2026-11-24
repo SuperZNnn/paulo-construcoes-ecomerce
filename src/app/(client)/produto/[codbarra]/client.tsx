@@ -63,9 +63,6 @@ export default function CheckoutActions({ product }: { product: Products }) {
                           : 'Quantidade'}
                 </label>
                 <QuantitySelector stock={product.estoque} unit={unit} />
-                {unit !== 'UN' && (
-                    <small>Aceita quebrado: 0,5 / 2,4…</small>
-                )}
             </div>
 
             <div className={styles.buy_buttons}>

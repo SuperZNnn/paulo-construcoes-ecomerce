@@ -42,11 +42,15 @@ export interface PixCustomerPayload {
 
 export interface PixPaymentPayload {
     cartjwt: string;
+    /** Chave do pedido (cancelKey, a mesma do link do e-mail). */
+    orderKey: string;
     customer: PixCustomerPayload;
 }
 
 export interface PaymentPayload {
     cartjwt: string;
+    /** Chave do pedido (cancelKey, a mesma do link do e-mail). */
+    orderKey: string;
     // PCI-DSS: o número do cartão e o CVV não passam pelo servidor. O navegador
     // gera um token na Pagar.me (chave pública) e só esse token chega aqui.
     cardToken: string;
@@ -179,18 +183,34 @@ function pagarmeItem(
 /**
  * Trava o pedido antes de cobrar: só um pagamento por vez e só em pedido
  * aguardando pagamento. Retorna o pagarmeid anterior (ou null) se travou.
+ *
+ * SEGURANÇA: exige a chave do pedido (cancelKey) além do id. Sem ela, quem
+ * soubesse só o id podia gerar Pix novos e invalidar o QR Code do cliente.
  */
-async function claimOrderForPayment(orderId: string) {
+async function claimOrderForPayment(orderId: unknown, orderKey: unknown) {
+    if (
+        typeof orderId !== 'string' ||
+        typeof orderKey !== 'string' ||
+        !orderId ||
+        !orderKey ||
+        orderId.length > 100 ||
+        orderKey.length > 100
+    )
+        return { ok: false as const };
+
     // Loja fechada: pedidos não pagos são cancelados, nada pode ser cobrado.
     if (!(await getLojaAberta())) return { ok: false as const };
 
-    const order = await prisma.order.findUnique({ where: { id: orderId } });
+    const order = await prisma.order.findUnique({
+        where: { id: orderId, cancelKey: orderKey },
+    });
     if (!order || order.status !== 'pay_pending') return { ok: false as const };
     if (order.pagarmeid === PROCESSING) return { ok: false as const };
 
     const claimed = await prisma.order.updateMany({
         where: {
             id: orderId,
+            cancelKey: orderKey,
             status: 'pay_pending',
             OR: [{ pagarmeid: null }, { pagarmeid: { not: PROCESSING } }],
         },
@@ -473,6 +493,7 @@ function pagarmeErrorMessage(data: any, fallback: string): string {
 export async function processCardPaymentAction(payload: PaymentPayload) {
     const {
         cartjwt,
+        orderKey,
         cardToken,
         customer,
         paymentType = 'credit_card',
@@ -515,7 +536,7 @@ export async function processCardPaymentAction(payload: PaymentPayload) {
     const authHeader = `Basic ${Buffer.from(`${secretKey}:`).toString('base64')}`;
 
     // SEGURANÇA: só cobra pedido em "aguardando pagamento" e um por vez.
-    const claim = await claimOrderForPayment(cartjwt);
+    const claim = await claimOrderForPayment(cartjwt, orderKey);
     if (!claim.ok) {
         return {
             success: false,
@@ -766,7 +787,8 @@ async function removePurchasedFromCart(purchasedProductIds: string[]) {
 }
 
 export async function processPixPaymentAction(payload: PixPaymentPayload) {
-    const { cartjwt, customer } = payload ?? ({} as PixPaymentPayload);
+    const { cartjwt, orderKey, customer } =
+        payload ?? ({} as PixPaymentPayload);
     if (typeof cartjwt !== 'string') {
         return { success: false, status: 400, error: 'Pedido inválido.' };
     }
@@ -790,7 +812,7 @@ export async function processPixPaymentAction(payload: PixPaymentPayload) {
     const authHeader = `Basic ${Buffer.from(`${secretKey}:`).toString('base64')}`;
 
     // SEGURANÇA: mesma trava do cartão (um pagamento por vez, só em pay_pending).
-    const claim = await claimOrderForPayment(cartjwt);
+    const claim = await claimOrderForPayment(cartjwt, orderKey);
     if (!claim.ok) {
         return {
             success: false,

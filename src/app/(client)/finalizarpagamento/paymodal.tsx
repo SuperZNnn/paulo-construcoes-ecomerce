@@ -123,6 +123,7 @@ export default function PaymentModal({
     subtotal,
     subcard,
     cartJwt,
+    orderKey,
     address,
     shipping,
 }: {
@@ -132,6 +133,8 @@ export default function PaymentModal({
     subtotal: number;
     subcard: number;
     cartJwt: string;
+    /** Chave do pedido (cancelKey): exigida pelo servidor para cobrar. */
+    orderKey: string;
     address: JsonValue;
     shipping: number;
 }) {
@@ -367,6 +370,7 @@ export default function PaymentModal({
         if (paymentMethod === 'pix') {
             const response = await processPixPaymentAction({
                 cartjwt: cartJwt,
+                orderKey,
                 customer: customerPayload,
             });
 
@@ -416,6 +420,7 @@ export default function PaymentModal({
 
             const paymentPayload: PaymentPayload = {
                 cartjwt: cartJwt,
+                orderKey,
                 customer: customerPayload,
                 address,
                 paymentType:

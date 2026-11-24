@@ -100,6 +100,9 @@ fica separado, no campo `shipping`.
 - **Trava de pagamento:** antes de cobrar, o pedido é marcado com
   `pagarmeid = 'PROCESSING'`. Só um pagamento por vez passa, e só em pedido
   `pay_pending`. Isso evita cobrar duas vezes o mesmo pedido.
+- **Chave do pedido:** gerar o Pix ou cobrar o cartão exige o id **e** a
+  `cancelKey` do pedido. Só com o id, ninguém consegue gerar um Pix novo (o
+  que cancelaria o QR Code do cliente).
 - **Reprovado pelo antifraude:** o pedido **não** é cancelado. A cobrança é
   cancelada/estornada (o banco pode ter autorizado o valor) e o cliente pode
   tentar com outro cartão ou com Pix.
