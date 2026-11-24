@@ -258,6 +258,7 @@ export function PayButton({
     subtotal,
     subcard,
     cartJwt,
+    orderKey,
     address,
     userPhone,
     shipping,
@@ -267,6 +268,7 @@ export function PayButton({
     subtotal: number;
     subcard: number;
     cartJwt: string;
+    orderKey: string;
     shipping: number;
     address: JsonValue;
 }) {
@@ -292,6 +294,7 @@ export function PayButton({
                     subcard={subcard}
                     subtotal={subtotal}
                     cartJwt={cartJwt}
+                    orderKey={orderKey}
                     address={address}
                 />
             )}
