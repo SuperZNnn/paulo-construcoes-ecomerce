@@ -230,3 +230,10 @@
         width: 100%;
     }
 }
+
+/* Página do pedido: item alterado/removido pela loja (falta de estoque). */
+.cart_product p.adjust_tag {
+    color: var(--red);
+    font-weight: 700;
+    font-size: 0.8rem;
+}

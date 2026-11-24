@@ -72,6 +72,7 @@ export default async function ({
                 orderId={findOrder.id}
                 cancelKey={findOrder.cancelKey}
                 status={findOrder.status}
+                adjustedAt={findOrder.itemsAdjustedAt?.toISOString() ?? null}
             />
 
             <h2>
@@ -150,13 +151,32 @@ export default async function ({
                 />
             )}
 
+            {findOrder.itemsOriginal != null && (
+                <div className={styles.adjusted} role='status'>
+                    <strong>Seu pedido foi alterado</strong>
+                    <p>
+                        Por falta de estoque, foi necessário alterar alguns
+                        itens do seu pedido. Os produtos removidos ou com a
+                        quantidade reduzida estão marcados abaixo, e o valor
+                        já foi atualizado — você só paga pelo que vai receber.
+                    </p>
+                </div>
+            )}
+
             <div
                 className={eStyles.product_list}
                 style={{ marginTop: '2vh' }}
             >
+                {/* key: a lista guarda os itens em estado; quando a loja
+                    altera o pedido, recria com as quantidades novas. */}
                 <CardProductList
+                    key={JSON.stringify([
+                        findOrder.items,
+                        findOrder.itemsOriginal,
+                    ])}
                     disableEdit
                     products={findOrder.items as any}
+                    originalProducts={findOrder.itemsOriginal}
                     orderId={findOrder.id}
                     orderStatus={findOrder.status}
                     cancelKey={findOrder.cancelKey}

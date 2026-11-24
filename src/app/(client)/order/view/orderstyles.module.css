@@ -108,3 +108,25 @@
         color: var(--text-muted);
     }
 }
+
+/* Aviso: a loja alterou o pedido por falta de estoque. */
+.adjusted {
+    margin-top: 2vh;
+    padding: 14px 18px;
+    border-radius: var(--radius);
+    border: 2px solid var(--red);
+    background-color: #fff5f6;
+    font-family: var(--font-inter);
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+
+    strong {
+        font-family: var(--font-sansation);
+        color: var(--red);
+    }
+
+    p {
+        font-size: 0.9rem;
+    }
+}
