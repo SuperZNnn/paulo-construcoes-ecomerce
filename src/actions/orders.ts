@@ -9,7 +9,8 @@ import { rateLimitByIp } from '@/lib/ratelimit';
  *
  * SEGURANÇA: exige a chave do pedido (a mesma do link do e-mail), então não
  * dá para consultar pedidos de outras pessoas só pelo id.
- * PERFORMANCE: consulta só o campo `status`.
+ * PERFORMANCE: consulta só `status` e `itemsAdjustedAt` (quando a loja
+ * alterou os itens por falta de estoque).
  */
 export async function GetOrderStatus(orderId: string, cancelKey: string) {
     if (
@@ -25,8 +26,12 @@ export async function GetOrderStatus(orderId: string, cancelKey: string) {
 
     const order = await prisma.order.findUnique({
         where: { id: orderId, cancelKey },
-        select: { status: true },
+        select: { status: true, itemsAdjustedAt: true },
     });
+    if (!order) return null;
 
-    return order?.status ?? null;
+    return {
+        status: order.status,
+        adjustedAt: order.itemsAdjustedAt?.toISOString() ?? null,
+    };
 }

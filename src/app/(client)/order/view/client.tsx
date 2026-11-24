@@ -15,9 +15,13 @@ import { urlBase64ToUint8Array } from '@/utils/conveters';
 import { ScheduleOrderNot } from '@/actions/notifications';
 import { GetOrderStatus } from '@/actions/orders';
 import oStyles from './orderstyles.module.css';
+import { OrderLine, orderLines } from '@/utils/orderitems';
+
+type OrderProduct = ProductWithDetails & { line?: OrderLine };
 
 export function CardProductList({
     products,
+    originalProducts,
     disableEdit,
     orderId,
     orderStatus,
@@ -27,18 +31,22 @@ export function CardProductList({
     cancelKey?: string;
     disableEdit?: boolean;
     products: { quantity: number; productId: string; unitPrice: number }[];
+    /** Itens como o cliente pediu, se a loja alterou o pedido (estoque). */
+    originalProducts?: unknown;
     orderStatus: string;
 }) {
     const router = useRouter();
 
-    const [items, setItems] = useState<ProductWithDetails[]>(() =>
-        products.map((item) => ({
+    // Lista original com o que a loja mudou: removidos continuam aparecendo.
+    const [items, setItems] = useState<OrderProduct[]>(() =>
+        orderLines(products, originalProducts).map((line) => ({
             cartItem: {
                 id: crypto.randomUUID(),
-                productId: item.productId,
-                quantity: item.quantity,
+                productId: line.productId,
+                quantity: line.removed ? line.originalQuantity : line.quantity,
             },
-            selected: true,
+            selected: !line.removed,
+            line,
         })),
     );
 
@@ -65,22 +73,22 @@ export function CardProductList({
 
             if (notFoundIds.length > 0) {
                 const filteredItems = updatedItems.filter(
-                    (item): item is ProductWithDetails =>
+                    (item): item is OrderProduct =>
                         item !== null &&
                         !notFoundIds.includes(item.cartItem.id),
                 );
 
                 setItems(filteredItems);
 
-                const validCartData = filteredItems.map(
-                    (item) => item.cartItem,
-                );
+                const validCartData = filteredItems
+                    .filter((item) => !item.line?.removed)
+                    .map((item) => item.cartItem);
                 await updateCart(validCartData);
                 return;
             }
 
             const validItems = updatedItems.filter(
-                (item): item is ProductWithDetails => item !== null,
+                (item): item is OrderProduct => item !== null,
             );
 
             setItems(validItems);
@@ -98,7 +106,8 @@ export function CardProductList({
             router.push('/');
         };
 
-        if (items.length === 0) {
+        // Removidos pela loja não contam: sem nenhum item válido, cancela.
+        if (items.filter((item) => !item.line?.removed).length === 0) {
             handleDelete();
         }
     }, [items, orderStatus]);
@@ -122,6 +131,11 @@ export function CardProductList({
                     key={item.cartItem.id}
                     item={item}
                     onToggle={() => toggleSelect(item.cartItem.id)}
+                    adjustment={
+                        item.line && (item.line.removed || item.line.changed)
+                            ? item.line
+                            : undefined
+                    }
                 />
             ))}
         </>
@@ -314,10 +328,13 @@ export function OrderStatusWatcher({
     orderId,
     cancelKey,
     status,
+    adjustedAt,
 }: {
     orderId: string;
     cancelKey: string;
     status: string;
+    /** Quando a loja alterou os itens (ISO) ou null. */
+    adjustedAt: string | null;
 }) {
     const router = useRouter();
     const { addToast } = useToasts();
@@ -335,10 +352,21 @@ export function OrderStatusWatcher({
             checking = true;
             try {
                 const current = await GetOrderStatus(orderId, cancelKey);
-                if (stopped || !current || current === status) return;
+                if (stopped || !current) return;
+
+                const statusChanged = current.status !== status;
+                const itemsChanged = current.adjustedAt !== adjustedAt;
+                if (!statusChanged && !itemsChanged) return;
 
                 stopped = true;
-                const toast = STATUS_TOASTS[current];
+                if (itemsChanged)
+                    addToast({
+                        text: 'A loja alterou seu pedido por falta de estoque.',
+                        type: 'err',
+                    });
+                const toast = statusChanged
+                    ? STATUS_TOASTS[current.status]
+                    : undefined;
                 if (toast) addToast(toast);
                 router.refresh();
             } catch {
@@ -376,7 +404,7 @@ export function OrderStatusWatcher({
             clearTimeout(timer);
             document.removeEventListener('visibilitychange', onVisibility);
         };
-    }, [orderId, cancelKey, status]);
+    }, [orderId, cancelKey, status, adjustedAt]);
 
     return null;
 }

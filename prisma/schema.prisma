@@ -225,4 +225,8 @@ model Order {
   paymentMethod   String?
   // Parcelas (só cartão de crédito).
   installments    Int?
+  // Itens como o cliente pediu, antes da loja alterar por falta de estoque.
+  // null = pedido nunca foi alterado. `items` guarda sempre o que vale agora.
+  itemsOriginal   Json?
+  itemsAdjustedAt DateTime?
 }

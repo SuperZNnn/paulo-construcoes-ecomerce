@@ -520,16 +520,32 @@ export default function FinishPaymentClientSide({
 export const CheckoutProductCard = ({
     item,
     onToggle,
+    adjustment,
 }: {
     item: ProductWithDetails;
     onToggle: () => void;
+    /** Alteração feita pela loja por falta de estoque (página do pedido). */
+    adjustment?: {
+        originalQuantity: number;
+        removed: boolean;
+        changed: boolean;
+    };
 }) => {
     const { cartItem, info, selected } = item;
     const price = info ? (info.prices as Prices).price : 0;
     const totalPrice = lineTotalCents(price, cartItem.quantity) / 100;
+    const unit = unitFromDetails(info?.details);
+    const removed = !!adjustment?.removed;
+    const changed = !!adjustment?.changed;
+    const originalTotal = adjustment
+        ? lineTotalCents(price, adjustment.originalQuantity) / 100
+        : totalPrice;
 
     return (
-        <div className={`${styles.cart_product} flex_container between`}>
+        <div
+            className={`${styles.cart_product} flex_container between`}
+            style={removed ? { opacity: 0.5 } : undefined}
+        >
             <div className='flex_container clear'>
                 <input
                     type='checkbox'
@@ -562,20 +578,54 @@ export const CheckoutProductCard = ({
                     className={`${styles.display_info} flex_container column center clear`}
                 >
                     <h4>{info ? info.productName : 'Carregando...'}</h4>
-                    <p>
-                        Qtd:{' '}
-                        {formatQuantity(
-                            cartItem.quantity,
-                            unitFromDetails(info?.details),
-                        )}
-                    </p>
+                    {removed ? (
+                        <>
+                            <p>
+                                Qtd:{' '}
+                                <s>
+                                    {formatQuantity(
+                                        adjustment!.originalQuantity,
+                                        unit,
+                                    )}
+                                </s>
+                            </p>
+                            <p className={styles.adjust_tag}>
+                                Removido por falta de estoque
+                            </p>
+                        </>
+                    ) : changed ? (
+                        <>
+                            <p>
+                                Qtd:{' '}
+                                <s>
+                                    {formatQuantity(
+                                        adjustment!.originalQuantity,
+                                        unit,
+                                    )}
+                                </s>{' '}
+                                <b>{formatQuantity(cartItem.quantity, unit)}</b>
+                            </p>
+                            <p className={styles.adjust_tag}>
+                                Quantidade alterada por falta de estoque
+                            </p>
+                        </>
+                    ) : (
+                        <p>Qtd: {formatQuantity(cartItem.quantity, unit)}</p>
+                    )}
                 </div>
             </div>
 
             <div className='flex_container column center'>
-                <p className={styles.price}>
-                    <b>{formatCurrencyWithLeadingZero(totalPrice)}</b>
-                </p>
+                {(removed || changed) && (
+                    <p className={styles.price} style={{ opacity: 0.7 }}>
+                        <s>{formatCurrencyWithLeadingZero(originalTotal)}</s>
+                    </p>
+                )}
+                {!removed && (
+                    <p className={styles.price}>
+                        <b>{formatCurrencyWithLeadingZero(totalPrice)}</b>
+                    </p>
+                )}
             </div>
         </div>
     );
