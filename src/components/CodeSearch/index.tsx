@@ -33,8 +33,8 @@ function toProductCode(raw: string): string | null {
 }
 
 /**
- * Celular/tablet (ou tela pequena): mostra a opção de ler com a câmera.
- * Se a câmera não puder ser usada, o cliente vê o motivo.
+ * Celular/tablet (ou tela pequena): mostra sempre a opção de ler com a
+ * câmera. Se a câmera não puder ser usada, o cliente vê o motivo.
  */
 function isMobileDevice() {
     if (typeof window === 'undefined') return false;
@@ -79,8 +79,21 @@ function CodeSearchModal({ onClose }: { onClose: () => void }) {
     const [camera, setCamera] = useState(false);
 
     // Decidido no navegador (no servidor não dá para saber o aparelho).
+    // No celular aparece sempre; no PC, só se houver alguma câmera.
     useEffect(() => {
-        setCamera(isMobileDevice());
+        if (isMobileDevice()) return setCamera(true);
+
+        let active = true;
+        navigator.mediaDevices
+            ?.enumerateDevices?.()
+            .then((devices) => {
+                if (active && devices.some((d) => d.kind === 'videoinput'))
+                    setCamera(true);
+            })
+            .catch(() => {});
+        return () => {
+            active = false;
+        };
     }, []);
 
     const go = (raw: string, close: (cb?: () => void) => void) => {
@@ -215,6 +228,8 @@ function Scanner({
     onCancel: () => void;
 }) {
     const videoRef = useRef<HTMLVideoElement>(null);
+    const [cameras, setCameras] = useState<MediaDeviceInfo[]>([]);
+    const [deviceId, setDeviceId] = useState<string>();
     // Refs para os callbacks não reiniciarem a câmera a cada render.
     const onResultRef = useRef(onResult);
     const onErrorRef = useRef(onError);
@@ -269,8 +284,24 @@ function Scanner({
             }
 
             const constraints: MediaStreamConstraints = {
-                video: { facingMode: { ideal: 'environment' } },
+                video: deviceId
+                    ? { deviceId: { exact: deviceId } }
+                    : { facingMode: { ideal: 'environment' } },
                 audio: false,
+            };
+
+            // Com a permissão dada, os nomes das câmeras aparecem.
+            const listCameras = async () => {
+                try {
+                    const devices =
+                        await navigator.mediaDevices.enumerateDevices();
+                    if (!stopped)
+                        setCameras(
+                            devices.filter((d) => d.kind === 'videoinput'),
+                        );
+                } catch {
+                    // Sem a lista, fica só a câmera padrão.
+                }
             };
 
             // 1) Leitor nativo do navegador (Chrome no Android): mais rápido
@@ -294,6 +325,7 @@ function Scanner({
 
                         video.srcObject = stream;
                         await video.play();
+                        listCameras();
 
                         const tick = async () => {
                             if (stopped) return;
@@ -331,6 +363,7 @@ function Scanner({
                     },
                 );
                 if (stopped) zxingControls.stop();
+                else listCameras();
             } catch (err) {
                 fail(err);
             }
@@ -339,7 +372,7 @@ function Scanner({
         start();
 
         return stopAll;
-    }, []);
+    }, [deviceId]);
 
     return (
         <div className={`${styles.scanner} flex_container column`}>
@@ -351,6 +384,23 @@ function Scanner({
             <p className={styles.hint}>
                 Aponte a câmera para o código de barras ou QR Code do produto.
             </p>
+
+            {cameras.length > 1 && (
+                <select
+                    className='simple_input'
+                    style={{ width: '100%' }}
+                    value={deviceId ?? ''}
+                    onChange={(e) => setDeviceId(e.target.value || undefined)}
+                    aria-label='Câmera'
+                >
+                    <option value=''>Câmera padrão</option>
+                    {cameras.map((c, i) => (
+                        <option key={c.deviceId || i} value={c.deviceId}>
+                            {c.label || `Câmera ${i + 1}`}
+                        </option>
+                    ))}
+                </select>
+            )}
 
             <button
                 type='button'
