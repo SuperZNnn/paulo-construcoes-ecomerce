@@ -43,7 +43,7 @@ export default function FinishPaymentClientSide({
     const searchParams = useSearchParams();
     const cartJwt = searchParams.get('cart');
 
-    const [deliveryType, setDeliveryType] = useState<'home' | 'shop'>('home');
+    const [deliveryType, setDeliveryType] = useState<'home' | 'shop'>('shop');
     const [items, setItems] = useState<ProductWithDetails[]>(() =>
         products.map((item) => ({
             cartItem: item,
@@ -646,26 +646,6 @@ const RetTypeOption = ({
             <div className={styles.ret_choices}>
                 <button
                     type='button'
-                    aria-pressed={deliveryType === 'home'}
-                    className={deliveryType === 'home' ? styles.active : ''}
-                    onClick={() => setDeliveryType('home')}
-                >
-                    <span className={styles.ret_icon} aria-hidden='true'>
-                        <svg viewBox='0 0 24 24' width='28' height='28' fill='none' stroke='currentColor' strokeWidth='2' strokeLinecap='round' strokeLinejoin='round'>
-                            <path d='M1 3h15v13H1z' />
-                            <path d='M16 8h4l3 3v5h-7z' />
-                            <circle cx='5.5' cy='18.5' r='2.5' />
-                            <circle cx='18.5' cy='18.5' r='2.5' />
-                        </svg>
-                    </span>
-                    <span className={styles.ret_text}>
-                        <strong>Receba em Casa</strong>
-                        <span>A loja informa o frete antes de você pagar</span>
-                    </span>
-                    <span className={styles.ret_radio} aria-hidden='true' />
-                </button>
-                <button
-                    type='button'
                     aria-pressed={deliveryType === 'shop'}
                     className={deliveryType === 'shop' ? styles.active : ''}
                     onClick={() => setDeliveryType('shop')}
@@ -682,6 +662,26 @@ const RetTypeOption = ({
                     <span className={styles.ret_text}>
                         <strong>Retire na Loja</strong>
                         <span>Praça Prof. José Mendes, 54</span>
+                    </span>
+                    <span className={styles.ret_radio} aria-hidden='true' />
+                </button>
+                <button
+                    type='button'
+                    aria-pressed={deliveryType === 'home'}
+                    className={deliveryType === 'home' ? styles.active : ''}
+                    onClick={() => setDeliveryType('home')}
+                >
+                    <span className={styles.ret_icon} aria-hidden='true'>
+                        <svg viewBox='0 0 24 24' width='28' height='28' fill='none' stroke='currentColor' strokeWidth='2' strokeLinecap='round' strokeLinejoin='round'>
+                            <path d='M1 3h15v13H1z' />
+                            <path d='M16 8h4l3 3v5h-7z' />
+                            <circle cx='5.5' cy='18.5' r='2.5' />
+                            <circle cx='18.5' cy='18.5' r='2.5' />
+                        </svg>
+                    </span>
+                    <span className={styles.ret_text}>
+                        <strong>Receba em Casa</strong>
+                        <span>A loja informa o frete antes de você pagar</span>
                     </span>
                     <span className={styles.ret_radio} aria-hidden='true' />
                 </button>
