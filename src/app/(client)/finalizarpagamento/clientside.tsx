@@ -640,7 +640,8 @@ const RetTypeOption = ({
 }) => {
     return (
         <div className={styles.ret_options}>
-            <h4>Forma de entrega</h4>
+            <h4>Como você quer receber?</h4>
+            <p className={styles.ret_hint}>Escolha uma das opções abaixo</p>
 
             <div className={styles.ret_choices}>
                 <button
@@ -649,8 +650,19 @@ const RetTypeOption = ({
                     className={deliveryType === 'home' ? styles.active : ''}
                     onClick={() => setDeliveryType('home')}
                 >
-                    <strong>Receba em Casa</strong>
-                    <span>A loja informa o frete antes de você pagar</span>
+                    <span className={styles.ret_icon} aria-hidden='true'>
+                        <svg viewBox='0 0 24 24' width='28' height='28' fill='none' stroke='currentColor' strokeWidth='2' strokeLinecap='round' strokeLinejoin='round'>
+                            <path d='M1 3h15v13H1z' />
+                            <path d='M16 8h4l3 3v5h-7z' />
+                            <circle cx='5.5' cy='18.5' r='2.5' />
+                            <circle cx='18.5' cy='18.5' r='2.5' />
+                        </svg>
+                    </span>
+                    <span className={styles.ret_text}>
+                        <strong>Receba em Casa</strong>
+                        <span>A loja informa o frete antes de você pagar</span>
+                    </span>
+                    <span className={styles.ret_radio} aria-hidden='true' />
                 </button>
                 <button
                     type='button'
@@ -658,8 +670,20 @@ const RetTypeOption = ({
                     className={deliveryType === 'shop' ? styles.active : ''}
                     onClick={() => setDeliveryType('shop')}
                 >
-                    <strong>Retire na Loja</strong>
-                    <span>Sem frete · Praça Prof. José Mendes, 54</span>
+                    <span className={styles.ret_badge}>Sem frete</span>
+                    <span className={styles.ret_icon} aria-hidden='true'>
+                        <svg viewBox='0 0 24 24' width='28' height='28' fill='none' stroke='currentColor' strokeWidth='2' strokeLinecap='round' strokeLinejoin='round'>
+                            <path d='M3 9l1.5-5h15L21 9' />
+                            <path d='M3 9h18v2a3 3 0 0 1-6 0 3 3 0 0 1-6 0 3 3 0 0 1-6 0z' />
+                            <path d='M5 13v8h14v-8' />
+                            <path d='M10 21v-5h4v5' />
+                        </svg>
+                    </span>
+                    <span className={styles.ret_text}>
+                        <strong>Retire na Loja</strong>
+                        <span>Praça Prof. José Mendes, 54</span>
+                    </span>
+                    <span className={styles.ret_radio} aria-hidden='true' />
                 </button>
             </div>
         </div>
