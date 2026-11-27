@@ -4,11 +4,13 @@ import ModalContainer from '@/components/ModalContainer/ModalContainer';
 import {
     ChangeEvent,
     Dispatch,
+    ReactNode,
     SetStateAction,
     useMemo,
     useState,
 } from 'react';
 import styles from '@/app/sso/login/sso.module.css';
+import payStyles from './paymethods.module.css';
 import Image from 'next/image';
 import * as Yup from 'yup';
 import { useForm } from 'react-hook-form';
@@ -23,6 +25,33 @@ import {
 import { JsonValue } from '@prisma/client/runtime/client';
 import { useToasts } from '@/hooks/useToasts/useToasts';
 import { useRouter } from 'nextjs-toploader/app';
+
+type PayMethod = 'card_credit' | 'card_debit' | 'pix';
+
+const CARD_ICON = (
+    <svg viewBox='0 0 24 24' width='26' height='26' fill='none' stroke='currentColor' strokeWidth='2' strokeLinecap='round' strokeLinejoin='round'>
+        <rect x='2' y='5' width='20' height='14' rx='2' />
+        <path d='M2 10h20' />
+        <path d='M6 15h4' />
+    </svg>
+);
+
+const PAY_METHODS: { value: PayMethod; label: string; icon: ReactNode }[] = [
+    { value: 'card_credit', label: 'Crédito', icon: CARD_ICON },
+    { value: 'card_debit', label: 'Débito', icon: CARD_ICON },
+    {
+        value: 'pix',
+        label: 'Pix',
+        icon: (
+            <svg viewBox='0 0 24 24' width='26' height='26' fill='none' stroke='currentColor' strokeWidth='2' strokeLinecap='round' strokeLinejoin='round'>
+                <path d='M12 2.5l4.2 4.2-4.2 4.2-4.2-4.2z' />
+                <path d='M17.3 7.8l4.2 4.2-4.2 4.2-4.2-4.2z' />
+                <path d='M6.7 7.8l4.2 4.2-4.2 4.2L2.5 12z' />
+                <path d='M12 13.1l4.2 4.2-4.2 4.2-4.2-4.2z' />
+            </svg>
+        ),
+    },
+];
 
 // SEGURANÇA (PCI-DSS): gera o token do cartão direto no Pagar.me, pelo
 // navegador, usando a chave PÚBLICA. Assim o número e o CVV nunca passam pelo
@@ -644,42 +673,96 @@ export default function PaymentModal({
                             </h3>
 
                             <div
+                                className={payStyles.pay_options}
+                                role='radiogroup'
+                                aria-label='Método de pagamento'
+                            >
+                                <p className={payStyles.pay_hint}>
+                                    Escolha como você quer pagar
+                                </p>
+                                <div className={payStyles.pay_choices}>
+                                    {PAY_METHODS.map((method) => {
+                                        const active =
+                                            paymentMethod === method.value;
+                                        const total =
+                                            (method.value === 'pix'
+                                                ? subtotal
+                                                : subcard) + shipping;
+                                        return (
+                                            <button
+                                                key={method.value}
+                                                type='button'
+                                                role='radio'
+                                                aria-checked={active}
+                                                className={
+                                                    active
+                                                        ? payStyles.active
+                                                        : ''
+                                                }
+                                                onClick={() =>
+                                                    setPaymentMethod(
+                                                        method.value,
+                                                    )
+                                                }
+                                            >
+                                                {method.value === 'pix' &&
+                                                    subtotal < subcard && (
+                                                        <span
+                                                            className={
+                                                                payStyles.pay_badge
+                                                            }
+                                                        >
+                                                            Menor preço
+                                                        </span>
+                                                    )}
+                                                <span
+                                                    className={
+                                                        payStyles.pay_icon
+                                                    }
+                                                    aria-hidden='true'
+                                                >
+                                                    {method.icon}
+                                                </span>
+                                                <span
+                                                    className={
+                                                        payStyles.pay_text
+                                                    }
+                                                >
+                                                    <strong>
+                                                        {method.label}
+                                                    </strong>
+                                                    <span>
+                                                        {method.value ===
+                                                        'card_credit'
+                                                            ? `até ${maxInstallments}x · ${formatCurrencyWithLeadingZero(total)}`
+                                                            : formatCurrencyWithLeadingZero(
+                                                                  total,
+                                                              )}
+                                                    </span>
+                                                </span>
+                                                <span
+                                                    className={
+                                                        payStyles.pay_check
+                                                    }
+                                                    aria-hidden='true'
+                                                >
+                                                    <svg viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' strokeWidth='3.5' strokeLinecap='round' strokeLinejoin='round'>
+                                                        <path d='M5 12l5 5L20 7' />
+                                                    </svg>
+                                                </span>
+                                            </button>
+                                        );
+                                    })}
+                                </div>
+                            </div>
+
+                            <div
                                 className='flex_container clear'
                                 style={{ gap: '1vh' }}
                             >
-                                <div
-                                    className='input_group _50'
-                                    style={{ marginTop: '1vh' }}
-                                >
-                                    <label htmlFor='paymentMethodSelect'>
-                                        Método de Pagamento
-                                    </label>
-                                    <select
-                                        id='paymentMethodSelect'
-                                        onChange={(
-                                            e: ChangeEvent<HTMLSelectElement>,
-                                        ) => {
-                                            setPaymentMethod(
-                                                e.target.value as
-                                                    | 'card_credit'
-                                                    | 'card_debit'
-                                                    | 'pix',
-                                            );
-                                        }}
-                                    >
-                                        <option value={'card_credit'}>
-                                            Cartão de Crédito
-                                        </option>
-                                        <option value={'card_debit'}>
-                                            Cartão de Débito
-                                        </option>
-                                        <option value={'pix'}>Pix</option>
-                                    </select>
-                                </div>
-
                                 {paymentMethod === 'card_credit' && (
                                     <div
-                                        className='input_group _50'
+                                        className='input_group _100'
                                         style={{ marginTop: '1vh' }}
                                     >
                                         <label htmlFor='installmentsSelect'>
