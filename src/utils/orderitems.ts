@@ -5,6 +5,8 @@ export type OrderItemData = {
     productId: string;
     quantity: number;
     unitPrice: number;
+    /** Estoque do produto quando o cliente criou o pedido (pedidos antigos não têm). */
+    stockAtOrder?: number;
 };
 
 export type OrderLine = OrderItemData & {
@@ -22,6 +24,10 @@ const asItems = (value: unknown): OrderItemData[] =>
               productId: String(i?.productId ?? ''),
               quantity: Number(i?.quantity) || 0,
               unitPrice: Number(i?.unitPrice) || 0,
+              ...(typeof i?.stockAtOrder === 'number' &&
+              Number.isFinite(i.stockAtOrder)
+                  ? { stockAtOrder: i.stockAtOrder }
+                  : {}),
           }))
         : [];
 
@@ -53,6 +59,9 @@ export function orderLines(
         return {
             productId: orig.productId,
             unitPrice: now?.unitPrice ?? orig.unitPrice,
+            ...(orig.stockAtOrder !== undefined
+                ? { stockAtOrder: orig.stockAtOrder }
+                : {}),
             quantity,
             originalQuantity: orig.quantity,
             removed: quantity <= 0,

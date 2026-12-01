@@ -307,5 +307,4 @@ apenas para consulta, como portfólio: não é permitido copiar, modificar,
 distribuir ou usar sem autorização. Veja [LICENSE](LICENSE).
 
 O sistema também depende de serviços privados da loja (API de estoque, banco
-de dados e contas na Pagar.me, Firebase e AWS), então este repositório não traz
-instruções de instalação.
+de dados e contas na Pagar.me, Firebase e AWS).

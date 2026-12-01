@@ -358,6 +358,8 @@ export async function createOrder({
             productId: product.id,
             quantity: item.quantity,
             unitPrice: prices.price,
+            // Estoque no momento do pedido (aparece no PDF de controle do admin).
+            stockAtOrder: product.estoque,
         });
     }
 
