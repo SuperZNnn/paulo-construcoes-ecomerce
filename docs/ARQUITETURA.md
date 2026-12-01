@@ -30,7 +30,7 @@ flowchart LR
 | Peça | Papel |
 | --- | --- |
 | **Loja** (este repositório) | Vitrine, carrinho, checkout, pagamento, conta do cliente, webhook da Pagar.me |
-| **Painel admin** ([paulo-construcoes-admin](https://github.com/SuperZNnn/paulo-construcoes-admin)) | Aprovar/enviar/cancelar pedidos, imagens, vitrines da página inicial, funcionários |
+| **Painel admin** (repositório privado) | Aprovar/enviar/cancelar pedidos, imagens, vitrines da página inicial, funcionários |
 | **PostgreSQL** | Pedidos, usuários, carrinho, configurações, imagens, logs |
 | **API da loja** | Fonte da verdade de produtos, preços, estoque, grupo e unidade |
 
@@ -108,6 +108,20 @@ porque o link assinado do S3 expira.
 3. Junta os resultados e ordena por **palavras na ordem digitada**: casar a 1ª
    palavra vale mais que a 2ª. Depois desempata por casamento exato >
    abreviação > pedaço da palavra.
+
+### Busca por código de barras / QR Code
+
+[`components/CodeSearch/`](../src/components/CodeSearch/index.tsx):
+
+- Aceita o código digitado, o código de barras lido pela câmera ou um QR Code
+  com o link do produto (`…/produto/<código>`).
+- A opção de câmera aparece sempre no celular e, no computador, só se houver
+  alguma câmera.
+- Leitura: primeiro o `BarcodeDetector` nativo (Chrome no Android, mais rápido
+  e sem baixar nada); no iPhone e em navegadores sem ele, a biblioteca ZXing,
+  carregada só quando precisa.
+- Depois da permissão, lista as câmeras do aparelho e deixa o cliente trocar
+  (por padrão usa a traseira).
 
 ## Recomendações ("Talvez você goste")
 
