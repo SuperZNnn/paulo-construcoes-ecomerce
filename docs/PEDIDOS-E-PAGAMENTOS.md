@@ -4,6 +4,7 @@ Como um pedido nasce, é aprovado, pago, enviado ou cancelado, e como a loja
 conversa com a **Pagar.me**.
 
 - [Ciclo de vida do pedido](#ciclo-de-vida-do-pedido)
+- [Alteração do pedido pela loja](#alteração-do-pedido-pela-loja)
 - [Preços: Pix x cartão](#preços-pix-x-cartão)
 - [Pix](#pix)
 - [Cartão de crédito e débito](#cartão-de-crédito-e-débito)
@@ -53,6 +54,27 @@ O passo a passo para o cliente:
 
 > **Loja fechada:** com a loja fechada no admin (`LOJA_TOGGLE`), não é possível
 > criar nem pagar pedidos, e os pedidos não pagos são cancelados.
+
+## Alteração do pedido pela loja
+
+Se faltar estoque, a loja pode **remover itens ou diminuir quantidades** no
+painel admin antes de liberar o pagamento.
+
+| Campo do `Order` | Conteúdo |
+| --- | --- |
+| `items` | Sempre os itens que **valem agora** (o que vai ser cobrado e entregue) |
+| `itemsOriginal` | Itens como o cliente pediu. `null` = o pedido nunca foi alterado |
+| `itemsAdjustedAt` | Quando a loja alterou os itens |
+
+- [`utils/orderitems.ts`](../src/utils/orderitems.ts) (igual no admin) junta
+  os dois: cada linha volta com `originalQuantity`, `removed` e `changed`, na
+  ordem original do pedido.
+- A página do pedido mostra o aviso **"Seu pedido foi alterado"**, a
+  quantidade antiga riscada, a nova em destaque e o total atualizado. Itens
+  removidos aparecem esmaecidos com "Removido por falta de estoque".
+- A atualização automática da página (`GetOrderStatus`) devolve o status e o
+  `itemsAdjustedAt`. Se a loja alterar o pedido com a página aberta, ela é
+  recarregada com os itens novos.
 
 ## Preços: Pix x cartão
 
