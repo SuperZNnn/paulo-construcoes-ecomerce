@@ -37,12 +37,11 @@ flowchart LR
 ## Banco compartilhado
 
 Loja e admin usam **o mesmo banco** e o mesmo `prisma/schema.prisma` (copiado
-nos dois repositórios). Regras:
-
-1. Mudou o schema? Mude **igual nos dois** projetos.
-2. Rode `npx prisma db push` **uma vez** (de qualquer um dos dois) **antes** de
-   publicar o código que usa a coluna nova.
-3. Rode `npx prisma generate` nos dois (o `yarn build` já faz isso).
+nos dois repositórios). O banco não usa migrations: o schema é sincronizado
+com `prisma db push`, e a mudança no banco entra **antes** do código que lê a
+coluna nova, para nenhuma das duas aplicações consultar uma coluna que ainda
+não existe. Arquivos com regra de negócio comum aos dois lados (estorno,
+itens do pedido) também são cópias idênticas.
 
 Principais modelos:
 

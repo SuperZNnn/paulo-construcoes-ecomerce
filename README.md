@@ -82,7 +82,6 @@ só cuida de vitrine, imagens, pedidos e pagamentos.
 - [Fluxo de um pedido](#fluxo-de-um-pedido)
 - [Segurança](#segurança)
 - [Performance e SEO](#performance-e-seo)
-- [Como rodar localmente](#como-rodar-localmente)
 - [Estrutura de pastas](#estrutura-de-pastas)
 - [Documentação detalhada](#documentação-detalhada)
 - [Autor](#autor)
@@ -261,40 +260,6 @@ Tudo sobre Pix, cartão, antifraude, webhook e estorno:
 - `sitemap.xml` e `robots.txt` gerados, metadados por página, **JSON-LD** de
   loja e de produto, e imagem Open Graph por produto.
 
-## Como rodar localmente
-
-> O projeto depende de serviços externos (API de estoque da loja, Pagar.me,
-> Firebase, S3, SMTP). Sem as credenciais, as páginas que consultam produtos
-> não carregam. O código fica aqui como referência.
-
-Pré-requisitos: **Node.js 22+**, **Yarn** e um **PostgreSQL**.
-
-```bash
-# 1. Dependências
-yarn install
-
-# 2. Variáveis de ambiente
-cp .env.example .env   # e preencha (veja docs/VARIAVEIS-DE-AMBIENTE.md)
-
-# 3. Banco e cliente do Prisma
-npx prisma db push
-npx prisma generate
-
-# 4. Servidor de desenvolvimento (http://localhost:3000)
-yarn dev
-```
-
-| Comando | O que faz |
-| --- | --- |
-| `yarn dev` | Servidor de desenvolvimento |
-| `yarn build` | `prisma generate` + build de produção |
-| `yarn start` | Sobe o build de produção |
-| `yarn format` | Prettier em `src/**/*.{ts,tsx,css}` |
-
-> **Banco compartilhado com o admin:** `prisma/schema.prisma` é igual nos dois
-> repositórios. Mudanças no schema são feitas nos dois e aplicadas uma vez com
-> `prisma db push` ([detalhes](docs/DEPLOY.md#banco-de-dados)).
-
 ## Estrutura de pastas
 
 ```text
@@ -328,8 +293,7 @@ docs/                 Documentação detalhada
 | --- | --- |
 | [Arquitetura](docs/ARQUITETURA.md) | Como as partes se conectam, banco, cache, imagens, busca, recomendações, autenticação e segurança |
 | [Pedidos e pagamentos](docs/PEDIDOS-E-PAGAMENTOS.md) | Status do pedido, alteração pela loja, Pix, cartão, antifraude, webhook, estorno e unidades |
-| [Variáveis de ambiente](docs/VARIAVEIS-DE-AMBIENTE.md) | Todas as variáveis e para que servem |
-| [Deploy](docs/DEPLOY.md) | Vercel, banco, Pagar.me, Firebase e problemas conhecidos |
+| [Infraestrutura](docs/INFRAESTRUTURA.md) | Hospedagem, serviços externos, segredos, banco compartilhado e problemas resolvidos em produção |
 
 ## Autor
 
@@ -341,3 +305,7 @@ Construções.
 © 2026 SuperZNnn. **Todos os direitos reservados.** O código está público
 apenas para consulta, como portfólio: não é permitido copiar, modificar,
 distribuir ou usar sem autorização. Veja [LICENSE](LICENSE).
+
+O sistema também depende de serviços privados da loja (API de estoque, banco
+de dados e contas na Pagar.me, Firebase e AWS), então este repositório não traz
+instruções de instalação.
