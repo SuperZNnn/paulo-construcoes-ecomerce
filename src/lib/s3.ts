@@ -17,9 +17,24 @@ const s3 = new S3Client({
 const DAY_MS = 24 * 60 * 60 * 1000;
 const EXPIRES_IN = 7 * 24 * 60 * 60;
 
-export async function signS3Key(key: string): Promise<string> {
-    const signingDate = new Date(Math.floor(Date.now() / DAY_MS) * DAY_MS);
+// PERFORMANCE (CPU na Vercel): a URL é igual o dia inteiro, então guarda em
+// memória e só assina de novo quando o dia muda. Busca/grupos assinam dezenas
+// de imagens por página; assinar custa CPU (HMAC + middlewares do SDK).
+const MAX_SIGNED_CACHE = 5000;
+const signedCache = new Map<string, { day: number; url: string }>();
 
+export async function signS3Key(key: string): Promise<string> {
+    const day = Math.floor(Date.now() / DAY_MS);
+    const hit = signedCache.get(key);
+    if (hit && hit.day === day) return hit.url;
+
+    const url = await sign(key, new Date(day * DAY_MS));
+    if (signedCache.size >= MAX_SIGNED_CACHE) signedCache.clear();
+    signedCache.set(key, { day, url });
+    return url;
+}
+
+function sign(key: string, signingDate: Date): Promise<string> {
     return getSignedUrl(
         s3,
         new GetObjectCommand({

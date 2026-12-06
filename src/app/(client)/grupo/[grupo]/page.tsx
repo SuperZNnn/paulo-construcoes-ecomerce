@@ -7,8 +7,8 @@ import { ProductResult, withImages } from '../../search/productresult';
 
 type Params = Promise<{ grupo: string }>;
 
-// PERFORMANCE: ISR — gerada na 1ª visita e servida do cache por 60s.
-export const revalidate = 60;
+// PERFORMANCE: ISR — gerada na 1ª visita e servida do cache por 15 min.
+export const revalidate = 900;
 export function generateStaticParams() {
     return [];
 }

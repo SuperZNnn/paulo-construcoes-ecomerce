@@ -15,7 +15,7 @@ async function defaultImage() {
     return new Response(new Uint8Array(file), {
         headers: {
             'Content-Type': 'image/png',
-            'Cache-Control': 'public, max-age=3600',
+            'Cache-Control': 'public, max-age=86400, s-maxage=86400',
         },
     });
 }
@@ -53,8 +53,9 @@ export async function GET(
         return new Response(buffer, {
             headers: {
                 'Content-Type': contentType,
-                // 1h no navegador/CDN; troca de imagem aparece depois disso.
-                'Cache-Control': 'public, max-age=3600, s-maxage=3600',
+                // 1 dia no navegador/CDN (a função não roda de novo para o mesmo produto).
+                'Cache-Control':
+                    'public, max-age=86400, s-maxage=86400, stale-while-revalidate=604800',
             },
         });
     } catch (error) {

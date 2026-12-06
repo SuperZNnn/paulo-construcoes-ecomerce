@@ -13,6 +13,9 @@ export default function robots(): MetadataRoute.Robots {
                     '/webhooks/',
                     '/sso/',
                     '/token/',
+                    // Busca: cada termo vira uma página nova renderizada no servidor;
+                    // robôs varrendo buscas gastam CPU à toa (ela já é noindex).
+                    '/search',
                     '/carrinho',
                     '/finalizarpagamento',
                     '/order/',
