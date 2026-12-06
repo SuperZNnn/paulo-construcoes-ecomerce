@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { FetchRecommendations, ProductSummary } from '@/actions/products';
 import styles from '@/components/MainPage/ProductsContainer/ProductsContainer.module.css';
 import Carousel from '@/components/MainPage/ProductsContainer/carousel';
@@ -31,8 +31,33 @@ function readHistory(): string[] {
  */
 export default function Recommendations({ codbarra }: { codbarra: string }) {
     const [products, setProducts] = useState<ProductSummary[]>();
+    const boxRef = useRef<HTMLElement>(null);
+    // PERFORMANCE (CPU na Vercel): só consulta o servidor quando o container
+    // chega perto da tela. Quem não rola a página não gasta nada.
+    const [visible, setVisible] = useState(false);
 
     useEffect(() => {
+        setVisible(false);
+        const el = boxRef.current;
+        if (!el || typeof IntersectionObserver === 'undefined') {
+            setVisible(true);
+            return;
+        }
+        const observer = new IntersectionObserver(
+            (entries) => {
+                if (entries.some((e) => e.isIntersecting)) {
+                    setVisible(true);
+                    observer.disconnect();
+                }
+            },
+            { rootMargin: '400px 0px' },
+        );
+        observer.observe(el);
+        return () => observer.disconnect();
+    }, [codbarra]);
+
+    useEffect(() => {
+        if (!visible) return;
         let cancelled = false;
         setProducts(undefined);
 
@@ -47,13 +72,17 @@ export default function Recommendations({ codbarra }: { codbarra: string }) {
         return () => {
             cancelled = true;
         };
-    }, [codbarra]);
+    }, [codbarra, visible]);
 
     // Nada para sugerir (ou erro): não mostra o container.
     if (products?.length === 0) return null;
 
     return (
-        <article className={styles.container} style={{ marginTop: 12 }}>
+        <article
+            ref={boxRef}
+            className={styles.container}
+            style={{ marginTop: 12 }}
+        >
             <header>
                 <h4>Talvez você goste</h4>
             </header>
