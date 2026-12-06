@@ -21,9 +21,9 @@ import { formatQuantity, normalizeUnit, priceSuffix } from '@/utils/units';
 import { absoluteUrl, jsonLdString, SITE_URL, STORE } from '@/lib/seo';
 
 // ISR: cada produto é gerado na primeira visita e servido do cache (CDN) por
-// 60s. O estoque mostrado pode atrasar ~1 min, mas adicionar ao carrinho /
+// 15 min (menos CPU na Vercel). O estoque mostrado pode atrasar, mas adicionar ao carrinho /
 // comprar sempre confere o estoque atual (verifyQuant).
-export const revalidate = 60;
+export const revalidate = 900;
 export function generateStaticParams() {
     return [];
 }

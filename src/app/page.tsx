@@ -11,8 +11,8 @@ export const metadata: Metadata = {
     alternates: { canonical: '/' },
 };
 
-// ISR: a página é gerada no máximo 1x por minuto e servida do cache (CDN).
-export const revalidate = 60;
+// ISR: a página é gerada no máximo 1x a cada 5 min e servida do cache (CDN).
+export const revalidate = 300;
 
 export default function MainPage() {
     return (

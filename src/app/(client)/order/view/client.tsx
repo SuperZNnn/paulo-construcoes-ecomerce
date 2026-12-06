@@ -304,7 +304,7 @@ export function PayButton({
 
 /** Status em que vale a pena esperar uma mudança (admin ou pagamento). */
 const WATCHED_STATUS = ['pending', 'pay_pending'];
-const WATCH_INTERVAL_MS = 10 * 1000;
+const WATCH_INTERVAL_MS = 20 * 1000;
 /** Para de consultar sozinha depois disso (volta ao focar a aba). */
 const WATCH_MAX_MS = 60 * 60 * 1000;
 

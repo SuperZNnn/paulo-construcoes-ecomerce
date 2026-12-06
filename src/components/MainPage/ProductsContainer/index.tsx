@@ -94,8 +94,8 @@ const LoadingComponent = ({ categorie }: { categorie: Categorie }) => {
 };
 
 const FullComponent = async ({ categorie }: { categorie: Categorie }) => {
-    // A página inicial é ISR (app/page.tsx): isto roda no máximo 1x por minuto.
-    // Alterações feitas no admin aparecem em até 1 minuto.
+    // A página inicial é ISR (app/page.tsx): isto roda no máximo 1x a cada 5 min.
+    // Alterações feitas no admin aparecem em até 5 minutos.
     const codes = await getContainerCodes(categorie);
 
     const found = await Promise.all(

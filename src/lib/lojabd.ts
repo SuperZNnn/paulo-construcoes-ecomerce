@@ -12,9 +12,9 @@ export type QueryResult =
 type QueryParam = 'descricao' | 'codbarra' | 'grupo';
 
 /** Tempo (s) que consultas de produto para EXIBIÇÃO ficam em cache. */
-const PRODUCT_CACHE_SECONDS = 60;
+const PRODUCT_CACHE_SECONDS = 300;
 /** Tempo (s) que regras/imagens de grupo ficam em cache. */
-const IMAGE_CACHE_SECONDS = 300;
+const IMAGE_CACHE_SECONDS = 900;
 /** Evita que uma API lenta segure a função (e a cobrança) indefinidamente. */
 const API_TIMEOUT_MS = 15_000;
 
