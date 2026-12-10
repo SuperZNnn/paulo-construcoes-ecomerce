@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { productHref } from '@/utils/slug';
 import { formatCurrencyWithLeadingZero } from '@/utils/conveters';
 import { normalizeUnit, priceSuffix } from '@/utils/units';
 import { getProductImageKeys } from '@/lib/lojabd';
@@ -23,7 +24,7 @@ export async function withImages<T extends Record<string, any>>(
 export const ProductResult = ({ data }: { data: any }) => {
     return (
         <Link
-            href={`/produto/${data.codbarra}`}
+            href={productHref(data.codbarra, data.descricao)}
             className={styles.product}
         >
             <div className={styles.image_wrap}>
