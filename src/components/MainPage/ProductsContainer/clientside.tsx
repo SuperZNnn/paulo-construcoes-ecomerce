@@ -7,6 +7,7 @@ import StockBadge from '@/components/StockBadge';
 // SEGURANÇA: usa as actions públicas validadas em vez do lib/lojabd direto.
 import { FetchProductsSummary, ProductSummary } from '@/actions/products';
 import Link from 'next/link';
+import { productHref } from '@/utils/slug';
 import { formatCurrencyWithLeadingZero } from '@/utils/conveters';
 import { normalizeUnit, priceSuffix } from '@/utils/units';
 
@@ -75,7 +76,7 @@ export function HistoryContainer() {
 
 export const ProductCard = ({ product }: { product: ProductSummary }) => (
     <Link
-        href={`/produto/${product.code}`}
+        href={productHref(product.code, product.name)}
         className={styles.product_link}
     >
         <article

@@ -7,6 +7,7 @@ import { formatCurrencyWithLeadingZero } from '@/utils/conveters';
 import { normalizeUnit, priceSuffix, unitFromDetails } from '@/utils/units';
 import { Suspense } from 'react';
 import Link from 'next/link';
+import { productHref } from '@/utils/slug';
 import { getProductImageKeys, QueryBarCodeCached } from '@/lib/lojabd';
 import { getMostrarMaisVendidos } from '@/lib/loja';
 import StockBadge from '@/components/StockBadge';
@@ -168,7 +169,7 @@ export const Product = ({
         <>
             {!suspense && data && (
                 <Link
-                    href={`/produto/${data.code}`}
+                    href={productHref(data.code, data.productName)}
                     className={styles.product_link}
                 >
                     <article

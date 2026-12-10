@@ -14,6 +14,7 @@ import mStyles from '@/components/MainPage/ProductsContainer/ProductsContainer.m
 import { Prices } from '@/types/product';
 import { formatCurrencyWithLeadingZero } from '@/utils/conveters';
 import Link from 'next/link';
+import { productHref } from '@/utils/slug';
 import { useRouter } from 'nextjs-toploader/app';
 import { useToasts } from '@/hooks/useToasts/useToasts';
 import {
@@ -191,7 +192,7 @@ const Product = ({
         <div className={`${styles.cart_product} flex_container between`}>
             <Link
                 className={`${styles.product_info} flex_container clear`}
-                href={product ? `/produto/${product.id}` : '#'}
+                href={product ? productHref(product.id, product.productName) : '#'}
             >
                 <div className={`${styles.image_container} flex_container`}>
                     {product ? (

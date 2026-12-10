@@ -1,6 +1,7 @@
 import type { MetadataRoute } from 'next';
 import { prisma } from '@/lib/prisma';
 import { absoluteUrl } from '@/lib/seo';
+import { productHref } from '@/utils/slug';
 
 // Gera /sitemap.xml para o Google descobrir as páginas da loja.
 // Regenerado a cada 1 hora.
@@ -26,14 +27,14 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
     try {
         const products = await prisma.products.findMany({
-            select: { code: true },
+            select: { code: true, productName: true },
             orderBy: { sells: 'desc' },
         });
 
-        for (const { code } of products) {
+        for (const { code, productName } of products) {
             if (!code) continue;
             pages.push({
-                url: absoluteUrl(`/produto/${encodeURIComponent(code)}`),
+                url: absoluteUrl(productHref(code, productName)),
                 lastModified: now,
                 changeFrequency: 'weekly',
                 priority: 0.8,
