@@ -86,7 +86,7 @@ export default async function () {
             {cart.length === 0 ? (
                 <div className={styles.empty}>
                     <p>Seu carrinho está vazio.</p>
-                    <Link href='/' className='simple_button flex_container'>
+                    <Link prefetch={false} href='/' className='simple_button flex_container'>
                         Ver produtos
                     </Link>
                 </div>

@@ -75,7 +75,7 @@ export function HistoryContainer() {
 }
 
 export const ProductCard = ({ product }: { product: ProductSummary }) => (
-    <Link
+    <Link prefetch={false}
         href={productHref(product.code, product.name)}
         className={styles.product_link}
     >

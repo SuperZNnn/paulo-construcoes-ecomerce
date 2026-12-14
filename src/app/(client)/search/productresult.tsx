@@ -23,7 +23,7 @@ export async function withImages<T extends Record<string, any>>(
 /** Card de produto da listagem (busca e página de grupo). */
 export const ProductResult = ({ data }: { data: any }) => {
     return (
-        <Link
+        <Link prefetch={false}
             href={productHref(data.codbarra, data.descricao)}
             className={styles.product}
         >

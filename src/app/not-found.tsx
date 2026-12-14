@@ -23,7 +23,7 @@ export default function NotFound() {
             <p style={{ fontFamily: 'var(--font-inter)', color: 'var(--white)' }}>
                 O produto ou página que você procura não existe ou foi removido.
             </p>
-            <Link style={{ fontFamily: 'var(--font-inter)', color: 'var(--black)', textDecoration: 'underline' }} href='/'>Voltar para a Paulo Construções</Link>
+            <Link prefetch={false} style={{ fontFamily: 'var(--font-inter)', color: 'var(--black)', textDecoration: 'underline' }} href='/'>Voltar para a Paulo Construções</Link>
         </main>
     );
 }

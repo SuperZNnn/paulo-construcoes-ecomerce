@@ -39,7 +39,7 @@ export default function MainHeader() {
             </div>
 
             <div className={`page_container ${styles.main}`}>
-                <Link
+                <Link prefetch={false}
                     href={'/'}
                     className={styles.logo}
                     aria-label='Paulo Construções – página inicial'
