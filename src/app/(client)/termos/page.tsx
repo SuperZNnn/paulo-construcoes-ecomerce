@@ -257,7 +257,7 @@ export default function TermsPage() {
             </section>
 
             <p className={styles.back}>
-                <Link href='/'>← Voltar para a loja</Link>
+                <Link prefetch={false} href='/'>← Voltar para a loja</Link>
             </p>
         </article>
     );

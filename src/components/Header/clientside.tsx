@@ -30,7 +30,7 @@ export default function NavClientSide() {
         <>
             {!clientChange && (
                 <>
-                    <Link href={'/sso/login'}>
+                    <Link prefetch={false} href={'/sso/login'}>
                         <img
                             src={'/images/icons/login.png'}
                             alt=''
@@ -40,7 +40,7 @@ export default function NavClientSide() {
                         Entrar
                     </Link>
 
-                    <Link href={'/sso/register'}>
+                    <Link prefetch={false} href={'/sso/register'}>
                         <img
                             src={'/images/icons/register.png'}
                             alt=''
@@ -74,7 +74,7 @@ export default function NavClientSide() {
                 </button>
             )}
 
-            <Link href={'/carrinho'} className={styles.cart}>
+            <Link prefetch={false} href={'/carrinho'} className={styles.cart}>
                 <img
                     src={'/images/icons/add-to-cart.png'}
                     alt=''

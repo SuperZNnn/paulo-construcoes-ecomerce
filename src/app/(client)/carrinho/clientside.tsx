@@ -190,7 +190,7 @@ const Product = ({
 
     return (
         <div className={`${styles.cart_product} flex_container between`}>
-            <Link
+            <Link prefetch={false}
                 className={`${styles.product_info} flex_container clear`}
                 href={product ? productHref(product.id, product.productName) : '#'}
             >

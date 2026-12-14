@@ -8,7 +8,6 @@ import { getProductImageKey, normalizeGroupName } from '@/lib/lojabd';
 import { groupHref, groupTitle } from '@/lib/groups';
 import { Products } from '@/generated/prisma/client';
 import ProductHistory from '../history';
-import Recommendations from '../recommendations';
 import type { Metadata } from 'next';
 import { formatQuantity, normalizeUnit, priceSuffix } from '@/utils/units';
 import { absoluteUrl, jsonLdString, SITE_URL, STORE } from '@/lib/seo';
@@ -197,7 +196,7 @@ export default async function ProductPage({ params }: { params: Params }) {
             <ProductHistory codbarra={codbarra} />
 
             <nav aria-label='Você está em' className={styles.info_nav}>
-                <Link href='/'>Início</Link>
+                <Link prefetch={false} href='/'>Início</Link>
                 <span aria-hidden='true'>›</span>
                 <span>{displayName}</span>
             </nav>
@@ -243,7 +242,7 @@ export default async function ProductPage({ params }: { params: Params }) {
                         {grupo && (
                             <p>
                                 Grupo:{' '}
-                                <Link href={groupHref(grupo)}>
+                                <Link prefetch={false} href={groupHref(grupo)}>
                                     {groupTitle(grupo)}
                                 </Link>
                             </p>
@@ -306,8 +305,6 @@ export default async function ProductPage({ params }: { params: Params }) {
                     </a>
                 </div>
             </div>
-
-            <Recommendations codbarra={codbarra} />
         </section>
     );
 }

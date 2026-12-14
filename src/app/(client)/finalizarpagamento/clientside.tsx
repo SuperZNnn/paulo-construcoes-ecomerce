@@ -503,7 +503,7 @@ export default function FinishPaymentClientSide({
                     }}
                 >
                     Ao prosseguir com a compra, você concorda com nossos{' '}
-                    <Link
+                    <Link prefetch={false}
                         href='/termos'
                         target='_blank'
                         style={{ textDecoration: 'underline' }}

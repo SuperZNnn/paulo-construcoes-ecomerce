@@ -67,7 +67,7 @@ export default function Footer() {
                 <section>
                     <h4>Institucional</h4>
                     <p>
-                        <Link href='/termos'>Termos de Serviço</Link>
+                        <Link prefetch={false} href='/termos'>Termos de Serviço</Link>
                     </p>
                 </section>
             </div>

@@ -209,7 +209,7 @@ export function LoginForm({ fgPassword }: { fgPassword?: boolean }) {
                         Entrar
                     </button>
 
-                    <Link href={'/sso/register'} style={{ width: '100%' }}>
+                    <Link prefetch={false} href={'/sso/register'} style={{ width: '100%' }}>
                         <button className='simple_button' type='button'>
                             Criar conta
                         </button>

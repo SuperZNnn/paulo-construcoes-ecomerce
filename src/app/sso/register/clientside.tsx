@@ -147,7 +147,7 @@ export function RegisterForm() {
                 <button className='simple_button' disabled={loading}>
                     Criar conta
                 </button>
-                <Link href={'/sso/login'} style={{ width: '100%' }}>
+                <Link prefetch={false} href={'/sso/login'} style={{ width: '100%' }}>
                     <button className='simple_button' type='button'>
                         Já possuo conta
                     </button>
@@ -162,7 +162,7 @@ export function RegisterForm() {
                 }}
             >
                 Ao criar uma conta, você concorda com nossos{' '}
-                <Link
+                <Link prefetch={false}
                     href='/termos'
                     target='_blank'
                     style={{ textDecoration: 'underline' }}

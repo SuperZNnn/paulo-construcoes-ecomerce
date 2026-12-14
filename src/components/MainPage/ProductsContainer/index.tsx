@@ -168,7 +168,7 @@ export const Product = ({
     return (
         <>
             {!suspense && data && (
-                <Link
+                <Link prefetch={false}
                     href={productHref(data.code, data.productName)}
                     className={styles.product_link}
                 >

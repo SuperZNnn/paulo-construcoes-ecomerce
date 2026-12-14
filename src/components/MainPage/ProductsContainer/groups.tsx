@@ -84,7 +84,7 @@ type GroupProps = { grupo: string; displayName?: string | null };
 const GroupHeader = ({ grupo, displayName }: GroupProps) => (
     <header>
         <h4>{displayName?.trim() || groupTitle(grupo)}</h4>
-        <Link href={groupHref(grupo)} className={styles.see_all}>
+        <Link prefetch={false} href={groupHref(grupo)} className={styles.see_all}>
             Ver todo o grupo
         </Link>
     </header>
