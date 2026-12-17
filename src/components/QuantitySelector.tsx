@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, ChangeEvent } from 'react';
+import { useState, ChangeEvent } from 'react';
 
 import {
     allowsFraction,
@@ -54,18 +54,7 @@ export default function QuantitySelector({
         }
     };
 
-    // Unidade: corrige enquanto digita. Kg/metro: só ao sair do campo (senão "0,"
-    // virava 1 antes de terminar de digitar "0,1").
-    useEffect(() => {
-        if (fraction) return;
-        const handler = setTimeout(() => {
-            validateAndAdjust(quantity);
-        }, 50);
-
-        return () => clearTimeout(handler);
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [quantity, stock, fraction]);
-
+    // Só corrige ao sair do campo (blur), para permitir apagar e digitar outro valor.
     const handleChange = (e: ChangeEvent<HTMLInputElement>) => {
         setQuantity(e.target.value);
     };
